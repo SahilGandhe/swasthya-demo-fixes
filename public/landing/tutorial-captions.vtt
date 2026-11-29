@@ -1,0 +1,40 @@
+WEBVTT
+
+00:02.200 --> 00:04.000
+Welcome to SWASTHYA.
+
+00:04.400 --> 00:08.400
+Let's create a health ID, upload a record, and share it with the doctor.
+
+00:08.800 --> 00:15.300
+Start by entering the patient's name, phone number, email, and basic details in the registration form.
+
+00:15.900 --> 00:19.100
+After registration, the app creates a personal health ID.
+
+00:19.600 --> 00:23.200
+This identifies the patient; it does not grant access by itself.
+
+00:23.700 --> 00:28.300
+In the medical vault, add a report title, date, and issuing lab.
+
+00:29.100 --> 00:30.600
+Choose the file and save.
+
+00:31.000 --> 00:33.500
+The record now appears in the patient's timeline.
+
+00:34.000 --> 00:39.900
+To share, select the doctor, purpose, reports, and how long the access should last.
+
+00:40.600 --> 00:41.500
+Authorize the grant.
+
+00:42.100 --> 00:47.100
+The workspace shows the sharing activity.
+
+00:47.700 --> 00:53.800
+One-time code delivery is simulated in this demo.
+
+00:54.500 --> 00:58.200
+On the clinical desk, the doctor looks up the health ID and opens the records covered by active consent. Here is the report the patient shared, ready for the doctor to review.

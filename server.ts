@@ -1,0 +1,197 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import { createServer as createViteServer } from 'vite';
+import { db, UPLOAD_ROOT, runMigrations, seedDatabaseIfEmpty, applySuperAdminPasswordFromEnv } from './server/db.ts';
+import { runEnterpriseMigrations } from './server/migrations.ts';
+import { startWorker } from './server/services/jobs.ts';
+import { registerUploadJobs, encryptLegacyDocuments } from './server/services/uploadProcessing.ts';
+import uploadsRoutes from './server/routes/uploads.ts';
+import sharedRoutes from './server/routes/shared.ts';
+import authRoutes from './server/routes/auth.ts';
+import patientRoutes from './server/routes/patients.ts';
+import recordsRoutes from './server/routes/records.ts';
+import consentRoutes from './server/routes/consent.ts';
+import aiRoutes from './server/routes/ai.ts';
+import servicesRoutes from './server/routes/services.ts';
+import billingRoutes from './server/routes/billing.ts';
+import adminRoutes from './server/routes/admin.ts';
+
+// A failed background task (for example a document-processing worker) must never take the whole
+// service down for every user: log a short, non-sensitive line and keep serving.
+process.on('uncaughtException', (err) => {
+  console.error('[fatal-guard] uncaught exception:', err instanceof Error ? err.name : 'unknown error');
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[fatal-guard] unhandled rejection:', reason instanceof Error ? reason.name : 'unknown reason');
+});
+
+async function startServer() {
+  // Initialize SQLite normalized schema and synthetic demo seed data
+  runMigrations();
+  runEnterpriseMigrations();
+  seedDatabaseIfEmpty();
+  applySuperAdminPasswordFromEnv();
+  registerUploadJobs();
+  await encryptLegacyDocuments();
+  startWorker();
+
+  const app = express();
+  const isProdEnv = process.env.NODE_ENV === 'production';
+  app.disable('x-powered-by');
+  // Behind the hosting platform's reverse proxy the real client IP arrives in X-Forwarded-For.
+  // Without this every visitor shares the proxy's IP, so rate limits (and audit-log IPs) would be
+  // shared by all users. TRUST_PROXY_HOPS can be set to 0 when running without a proxy.
+  const trustHops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
+  if (trustHops > 0) app.set('trust proxy', trustHops);
+  app.use(express.json({ limit: '1mb' }));
+
+  // Basic security headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    // The demo is a top-level app only; never allow it to be framed.
+    res.setHeader('X-Frame-Options', 'DENY');
+    // QR scanning needs the camera on our own origin; nothing else does.
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    if (isProdEnv) {
+      // Browsers only honour HSTS over HTTPS; the hosting platform terminates TLS.
+      res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+      // Content-Security-Policy for the shipped single-page app: scripts only from our own origin,
+      // Google Fonts (already used by the page) for styles/fonts, no plugins, no framing.
+      res.setHeader(
+        'Content-Security-Policy',
+        [
+          "default-src 'self'",
+          "script-src 'self'",
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+          "font-src 'self' data: https://fonts.gstatic.com",
+          "img-src 'self' data: blob:",
+          "media-src 'self' blob:",
+          "connect-src 'self'",
+          "worker-src 'self' blob:",
+          "frame-src 'self' blob:",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+          "frame-ancestors 'none'",
+        ].join('; ')
+      );
+    }
+    next();
+  });
+
+  // API responses can contain medical data: never let browsers or proxies cache them.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  // Readiness: database answers and the storage directory is writable. Safe to expose: no data, no versions.
+  app.get('/api/health/ready', (_req, res) => {
+    try {
+      db.prepare('SELECT 1').get();
+      const probe = path.join(UPLOAD_ROOT, '.ready-probe');
+      fs.writeFileSync(probe, String(Date.now()));
+      fs.rmSync(probe, { force: true });
+      res.json({ ready: true });
+    } catch {
+      res.status(503).json({ ready: false });
+    }
+  });
+
+  // Healthcheck
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'SWASTHYA API',
+      gemini_configured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
+    });
+  });
+
+  // Modular API Routers
+  app.use('/api/auth', authRoutes);
+  app.use('/api/patients', patientRoutes);
+  app.use('/api/records', recordsRoutes);
+  app.use('/api/consent', consentRoutes);
+  app.use('/api/ai', aiRoutes);
+  app.use('/api/services', servicesRoutes);
+  app.use('/api/billing', billingRoutes);
+  app.use('/api/admin', adminRoutes);
+  app.use('/api/uploads', uploadsRoutes);
+  app.use('/api/shared', sharedRoutes);
+
+  // Unknown API routes return JSON instead of falling through to the HTML app shell.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Not found.' });
+  });
+
+  // Global API error fallback. Client mistakes (bad JSON, oversized body/upload, rejected file)
+  // get a precise 4xx message; anything unexpected is logged server-side and returned as a generic
+  // message so internal details (SQL errors, file paths, stack traces) never reach the client.
+  app.use('/api', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const e = err as { status?: number; statusCode?: number; type?: string; name?: string; code?: string; message?: string };
+    if (res.headersSent) return res.end();
+    if (e?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Request body is not valid JSON.' });
+    if (e?.type === 'entity.too.large' || e?.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'Request or file is too large (uploads are limited to 10 MB).' });
+    }
+    if (e?.name === 'MulterError') return res.status(400).json({ error: 'Invalid upload request.' });
+    const status = e?.status ?? e?.statusCode;
+    if (typeof status === 'number' && status >= 400 && status < 500 && e?.message) {
+      return res.status(status).json({ error: e.message });
+    }
+    console.error('[api-error]', e?.name || 'Error', e?.code || '');
+    res.status(500).json({ error: 'Unexpected server error. Please try again.' });
+  });
+
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    // Vite fingerprints everything under /assets, so it can be cached for a year; the HTML shell
+    // must always be revalidated so users pick up new deployments.
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (filePath.includes(`${path.sep}assets${path.sep}`) && !filePath.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+    app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(`SWASTHYA server running on http://0.0.0.0:${port}`);
+  });
+  // Slow-client protection (slowloris) and graceful shutdown on platform restarts/deploys.
+  server.headersTimeout = 20_000;
+  server.requestTimeout = 120_000;
+  server.keepAliveTimeout = 65_000;
+  const shutdown = () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start SWASTHYA server:', err);
+  process.exit(1);
+});

@@ -1,0 +1,21 @@
+{
+  "name": "SWASTHYA",
+  "short_name": "SWASTHYA",
+  "description": "Swasthya is a modern digital HealthTech platform designed to make healthcare information secure, accessible, and connected.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#F5FAFA",
+  "theme_color": "#0D9488",
+  "icons": [
+    {
+      "src": "/brand/swasthya-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/swasthya-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

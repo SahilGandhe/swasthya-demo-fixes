@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+data/
+
+# OCR language data is downloaded at setup (scripts/setup-ocr.mjs). The pinned
+# English model IS committed so fresh deploys have working OCR even when the
+# download mirror is unreachable; other languages stay ignored.
+tessdata/*.traineddata*
+!tessdata/eng.traineddata.gz
+

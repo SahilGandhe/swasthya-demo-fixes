@@ -39,7 +39,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/patient', labelKey: 'nav.dashboard', icon: LayoutDashboard, roles: ['patient'] },
   { to: '/vault', labelKey: 'nav.vault', icon: FileText, roles: ['patient'] },
-  { to: '/consent', labelKey: 'nav.consent', icon: ShieldCheck, roles: ['patient'] },
+  { to: '/sharing', labelKey: 'nav.sharing', icon: ShieldCheck, roles: ['patient'] },
 
   { to: '/account', labelKey: 'nav.account', icon: ShieldCheck, roles: ['patient', 'doctor', 'hospital_admin', 'lab_admin', 'super_admin'] },
   { to: '/doctor', labelKey: 'nav.doctorDesk', icon: Stethoscope, roles: ['doctor'] },
@@ -180,21 +180,6 @@ export const Layout: React.FC = () => {
                 <span>Health ID QR</span>
               </button>
             )}
-            <label className="flex items-center gap-1.5 text-xs text-slate-600">
-              <Globe className="w-4 h-4 text-[#087F8C] shrink-0" />
-              <select
-                aria-label={t('common.language')}
-                value={i18n.language}
-                onChange={(e) => handleLanguageChange(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C] max-w-[124px] sm:max-w-none"
-              >
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel} ({lang.label})
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         </header>
 
@@ -257,7 +242,7 @@ export const Layout: React.FC = () => {
           {[
             { to: '/patient', label: 'Home', icon: LayoutDashboard },
             { to: '/vault', label: 'Reports', icon: FileText },
-            { to: '/consent', label: 'Access', icon: ShieldCheck },
+            { to: '/sharing', label: 'Share', icon: ShieldCheck },
           ].map((item) => {
             const Icon = item.icon;
             return (

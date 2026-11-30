@@ -7,7 +7,8 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { PatientDashboard } from './pages/PatientDashboard';
 import { VaultPage } from './pages/VaultPage';
-import { ConsentSecurityPage } from './pages/ConsentSecurityPage';
+import { SharingPage } from './pages/SharingPage';
+import { AccessViewerPage } from './pages/AccessViewerPage';
 import { DoctorDashboard } from './pages/DoctorDashboard';
 import { HospitalDashboard } from './pages/HospitalDashboard';
 import { LabDashboard } from './pages/LabDashboard';
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/shared" element={<SharedViewerPage />} />
+        <Route path="/health-access/:token" element={<AccessViewerPage />} />
 
         <Route
           element={
@@ -93,10 +95,10 @@ export default function App() {
             }
           />
           <Route
-            path="/consent"
+            path="/sharing"
             element={
               <ProtectedRoute allowedRoles={['patient']}>
-                <ConsentSecurityPage />
+                <SharingPage />
               </ProtectedRoute>
             }
           />

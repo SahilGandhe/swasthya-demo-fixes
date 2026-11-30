@@ -234,7 +234,7 @@ export const PatientDashboard: React.FC = () => {
         </button>
 
         <button
-          onClick={() => navigate('/consent')}
+          onClick={() => navigate('/sharing')}
           className="text-start bg-white border border-slate-200 rounded-xl p-4 hover:border-[#087F8C] transition-colors"
         >
           <p className="text-xs font-medium text-slate-500">{t('patient.activeConsents')}</p>

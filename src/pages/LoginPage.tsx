@@ -138,24 +138,6 @@ export const LoginPage: React.FC = () => {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Overview</span>
           </button>
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#087F8C]" />
-            <select
-              aria-label="Language"
-              value={i18n.language}
-              onChange={(e) => {
-                i18n.changeLanguage(e.target.value);
-                applyDocumentDirection(e.target.value);
-              }}
-              className="bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#123047] max-w-[118px] sm:max-w-none"
-            >
-              {SUPPORTED_LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.nativeLabel} ({l.label})
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
       </header>
 

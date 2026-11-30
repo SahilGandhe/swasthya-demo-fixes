@@ -104,7 +104,6 @@ async function startServer() {
     res.json({
       status: 'ok',
       service: 'SWASTHYA API',
-      gemini_configured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
     });
   });
 

@@ -1,6 +1,0 @@
-{
-  "name": "SWASTHYA",
-  "description": "Swasthya is a modern digital HealthTech platform designed to make healthcare information secure, accessible, and connected.",
-  "requestFramePermissions": ["camera"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

@@ -1,0 +1,93 @@
+/**
+ * SWASTHYA - account, profile, role and admin tests (synthetic data only).
+ * Run against a live server started with ADMIN_BOOTSTRAP_EMAIL=admin@test.local
+ * and ADMIN_BOOTSTRAP_PASSWORD='AdminPass-12345!':  BASE_URL=http://localhost:3100 node scripts/app-tests.mjs
+ */
+const BASE = process.env.BASE_URL || 'http://localhost:3100';
+let pass = 0, fail = 0;
+function check(name, ok, detail = '') { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  [${detail}]` : ''}`); }
+async function api(path, { method = 'GET', token, json } = {}) {
+  const h = { 'X-Requested-With': 'swasthya-web' }; if (token) h.Authorization = `Bearer ${token}`;
+  let body; if (json !== undefined) { h['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
+  const res = await fetch(BASE + path, { method, headers: h, body });
+  let data = null; try { data = await res.json(); } catch {}
+  return { status: res.status, data, headers: res.headers };
+}
+const cookieToken = (r) => (r.headers.get('set-cookie') || '').match(/swasthya_session=([^;]+)/)?.[1];
+async function loginRaw(identifier, password) {
+  const res = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'swasthya-web' }, body: JSON.stringify({ identifier, password }) });
+  return { status: res.status, data: await res.json().catch(() => ({})), token: cookieToken(res) };
+}
+
+// Registration
+const email = `test${Date.now()}@example.com`;
+const reg = { full_name: 'Test Person', email, password: 'Correct-Horse-91', date_of_birth: '1990-04-02', gender: 'Female', blood_group: 'O+' };
+const r1 = await api('/api/auth/register', { method: 'POST', json: reg });
+check('Registration succeeds', r1.status === 201, r1.status);
+check('Health ID has SW-XXXX-XXXX format', /^SW-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(r1.data?.health_id || ''), r1.data?.health_id);
+check('Duplicate email is rejected', (await api('/api/auth/register', { method: 'POST', json: reg })).status === 409);
+check('Missing email is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: undefined } })).status === 400);
+check('Invalid email is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: 'nope' } })).status === 400);
+check('Short password is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `b${email}`, password: 'abc' } })).status === 400);
+check('Common password is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `c${email}`, password: 'password123' } })).status === 400);
+check('Registration cannot choose a role', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `d${email}`, role: 'super_admin' } })).data?.user?.role === 'patient');
+
+// Login
+const bad = await loginRaw(email, 'wrong-password-1');
+check('Wrong password is rejected', bad.status === 401);
+const good = await loginRaw(email, reg.password);
+check('Login succeeds with cookie session', good.status === 200 && !!good.token);
+const T = good.token;
+check('Unauthenticated profile is rejected', (await api('/api/me/profile')).status === 401);
+
+// Profile
+const me = await api('/api/me/profile', { token: T });
+check('Profile loads with Health ID', me.status === 200 && me.data.health_id === r1.data.health_id);
+const put = { full_name: 'Test Person', date_of_birth: '1990-04-02', gender: 'Female', blood_group: 'A+', emergency_contact_name: 'Sam', emergency_contact_phone: '+91 98000 11111', allergies: ['Penicillin'], conditions: ['Asthma'], notes: '' };
+const up = await api('/api/me/profile', { method: 'PUT', token: T, json: put });
+check('Profile update saves', up.status === 200 && up.data.blood_group === 'A+' && up.data.allergies[0] === 'Penicillin');
+check('Future date of birth is rejected', (await api('/api/me/profile', { method: 'PUT', token: T, json: { ...put, date_of_birth: '2999-01-01' } })).status === 400);
+check('Bad blood group is rejected', (await api('/api/me/profile', { method: 'PUT', token: T, json: { ...put, blood_group: 'Z9' } })).status === 400);
+check('Bad phone characters are rejected', (await api('/api/me/profile', { method: 'PUT', token: T, json: { ...put, emergency_contact_phone: '<script>' } })).status === 400);
+
+// Medications
+const m = await api('/api/me/medications', { method: 'POST', token: T, json: { drug_name: 'Cetirizine', dose: '10 mg', frequency: 'Daily' } });
+check('Medicine can be added', m.status === 201);
+check('Empty medicine name is rejected', (await api('/api/me/medications', { method: 'POST', token: T, json: { drug_name: '' } })).status === 400);
+const demoRes = await fetch(BASE + '/api/auth/demo-login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'swasthya-web' }, body: JSON.stringify({ role: 'patient', email: 'aarav.sharma@demo.swasthya.in' }) });
+const demoA = { token: cookieToken(demoRes) };
+check("Another patient cannot delete my medicine", (await api(`/api/me/medications/${m.data.id}`, { method: 'DELETE', token: demoA.token })).status === 404);
+check('Medicine can be stopped', (await api(`/api/me/medications/${m.data.id}`, { method: 'PATCH', token: T, json: { status: 'stopped' } })).status === 200);
+check('Medicine can be removed', (await api(`/api/me/medications/${m.data.id}`, { method: 'DELETE', token: T })).status === 200);
+
+// Support and public contact
+check('Support request can be sent', (await api('/api/me/support', { method: 'POST', token: T, json: { category: 'help', subject: 'Question', description: 'How does sharing work?' } })).status === 201);
+check('Deletion request can be sent once', (await api('/api/me/delete-request', { method: 'POST', token: T })).status === 201 && (await api('/api/me/delete-request', { method: 'POST', token: T })).status === 409);
+check('Contact form validates input', (await api('/api/public/contact', { method: 'POST', json: { name: 'A', email: 'x', message: '' } })).status === 400);
+check('Contact form accepts valid input', (await api('/api/public/contact', { method: 'POST', json: { name: 'Visitor', email: 'v@example.com', message: 'Hello there' } })).status === 201);
+
+// Roles
+check('Patient cannot open admin overview', (await api('/api/admin/overview', { token: T })).status === 403);
+check('Patient cannot list admin users', (await api('/api/admin/users', { token: T })).status === 403);
+check('Admin cannot be demo-logged-in', (await api('/api/auth/demo-login', { method: 'POST', json: { role: 'super_admin' } })).status === 403);
+check('Removed routes are gone', (await api('/api/ai/summary', { token: T })).status === 404 && (await api('/api/billing', { token: T })).status === 404);
+
+const adm = await loginRaw('admin@test.local', 'AdminPass-12345!');
+check('Admin can sign in', adm.status === 200 && adm.data.user?.role === 'super_admin');
+const A = adm.token;
+check('Admin sees overview counts', (await api('/api/admin/overview', { token: A })).data?.counts?.users >= 1);
+check('Admin cannot use patient profile', (await api('/api/me/profile', { token: A })).status === 403);
+const users = ((await api('/api/admin/users?q=' + encodeURIComponent(email), { token: A })).data?.users || []).filter((u) => u.email === email);
+check('Admin can search users', users.length === 1, String(users.length));
+check('Admin user list holds no medical fields', users.length === 1 && !('allergies' in users[0]) && !('blood_group' in users[0]));
+check('Admin can suspend a user', (await api(`/api/admin/users/${users[0].id}/status`, { method: 'PATCH', token: A, json: { status: 'suspended' } })).status === 200);
+check('Suspended user cannot sign in', (await loginRaw(email, reg.password)).status !== 200);
+check('Admin can reactivate a user', (await api(`/api/admin/users/${users[0].id}/status`, { method: 'PATCH', token: A, json: { status: 'active' } })).status === 200);
+check('Bad status is rejected', (await api(`/api/admin/users/${users[0].id}/status`, { method: 'PATCH', token: A, json: { status: 'banana' } })).status === 400);
+const sup = (await api('/api/admin/support', { token: A })).data;
+check('Admin sees support requests and contact messages', sup?.tickets?.length >= 1 && sup?.messages?.length >= 1);
+const sys = (await api('/api/admin/system', { token: A })).data;
+check('System health reports audit chain intact', sys?.audit_chain?.ok === true);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

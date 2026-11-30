@@ -3,7 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuthStore, type UserRole } from './store/useAuthStore';
 import { apiFetch } from './lib/api';
 import { Layout } from './components/Layout';
-import { LandingPage } from './pages/LandingPage';
+import { PublicLayout } from './pages/public/PublicLayout';
+import * as Pub from './pages/public/pages';
 import { LoginPage } from './pages/LoginPage';
 import { PatientDashboard } from './pages/PatientDashboard';
 import { VaultPage } from './pages/VaultPage';
@@ -53,7 +54,17 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<Pub.HomePage />} />
+          <Route path="/how-it-works" element={<Pub.HowItWorksPage />} />
+          <Route path="/digital-health-id" element={<Pub.HealthIdPage />} />
+          <Route path="/qr-health-access" element={<Pub.QrAccessPage />} />
+          <Route path="/privacy-security" element={<Pub.PrivacySecurityPage />} />
+          <Route path="/about" element={<Pub.AboutPage />} />
+          <Route path="/contact" element={<Pub.ContactPage />} />
+          <Route path="/privacy-policy" element={<Pub.PrivacyPolicyPage />} />
+          <Route path="/terms" element={<Pub.TermsPage />} />
+        </Route>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/health-access/:token" element={<AccessViewerPage />} />
 

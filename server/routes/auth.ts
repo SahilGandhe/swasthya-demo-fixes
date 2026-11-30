@@ -27,8 +27,8 @@ const router = Router();
 
 const RegisterSchema = z.object({
   full_name: z.string().min(2).max(120),
-  email: z.string().email().optional().or(z.literal('')),
-  phone: z.string().min(8).max(20),
+  email: z.string().email().max(200),
+  phone: z.string().trim().max(20).regex(/^[0-9+()\-\s]*$/).optional().or(z.literal('')),
   password: z.string().min(8).max(128),
   date_of_birth: z.string().default('1990-01-01'),
   gender: z.string().default('Prefer not to say'),
@@ -51,9 +51,10 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
     return res.status(400).json({ error: 'Invalid registration details', details: parsed.error.flatten() });
   }
   const data = parsed.data;
-  const emailVal = data.email && data.email.trim() !== '' ? data.email.trim().toLowerCase() : null;
+  const emailVal = data.email.trim().toLowerCase();
+  const phoneVal = data.phone && data.phone.trim() !== '' ? data.phone.trim() : null;
 
-  const existingPhone = db.prepare('SELECT id FROM users WHERE phone = ?').get(data.phone);
+  const existingPhone = phoneVal ? db.prepare('SELECT id FROM users WHERE phone = ?').get(phoneVal) : null;
   if (existingPhone) {
     return res.status(409).json({ error: 'An account with this mobile number already exists.' });
   }
@@ -65,7 +66,7 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   }
 
   // Async hashing keeps the event loop free while bcrypt runs.
-  const policy = passwordPolicyError(data.password, data.full_name, emailVal, data.phone);
+  const policy = passwordPolicyError(data.password, data.full_name, emailVal, phoneVal ?? '');
   if (policy) return res.status(400).json({ error: policy });
   const passwordHash = await hashPassword(data.password);
 
@@ -75,14 +76,16 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   const healthId = generateUniqueHealthId();
   
 
+  db.exec('BEGIN');
+  try {
   db.prepare(`
     INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at)
     VALUES (?, ?, ?, ?, ?, 'patient', ?, 0, 1, 'active', ?)
-  `).run(userId, emailVal, data.phone, passwordHash, data.full_name, data.preferred_language, now);
+  `).run(userId, emailVal, phoneVal, passwordHash, data.full_name, data.preferred_language, now);
 
   db.prepare(`
     INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, jurisdiction, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(patientId, userId, data.date_of_birth, data.gender, data.blood_group, data.has_smartphone ? 1 : 0, data.jurisdiction, now);
 
   db.prepare(`
@@ -95,10 +98,13 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
     VALUES (?, ?, '[]', '[]', ?, ?)
   `).run(`prof-${crypto.randomUUID()}`, patientId, data.has_smartphone ? '' : 'Registered via keypad/assisted onboarding.', now);
 
+  db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+
   const authUser = {
     id: userId,
     email: emailVal,
-    phone: data.phone,
+    phone: phoneVal,
     full_name: data.full_name,
     role: 'patient' as UserRole,
     preferred_language: data.preferred_language,

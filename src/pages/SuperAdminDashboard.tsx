@@ -101,6 +101,13 @@ export const SuperAdminDashboard: React.FC = () => {
               <p className="mt-2 text-sm text-slate-700 whitespace-pre-wrap break-words">{t.description}</p>
             </div>
           ))}
+          {data.messages?.length > 0 && <h2 className="pt-4 text-base font-semibold text-[#123047]">Contact form messages</h2>}
+          {data.messages?.map((m: any) => (
+            <div key={m.id} className="rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-sm font-semibold text-[#123047]">{m.name} <span className="font-normal text-slate-500">· {m.email} · {fmt(m.created_at)}</span></p>
+              <p className="mt-2 text-sm text-slate-700 whitespace-pre-wrap break-words">{m.message}</p>
+            </div>
+          ))}
         </div>)}
 
       {data && tab === 'system' && (

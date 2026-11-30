@@ -1,359 +1,136 @@
 import React, { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { ShieldCheck, Lock, UserPlus, LogIn, Smartphone, Globe, ArrowLeft } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuthStore, type AuthUser, type UserRole } from '../store/useAuthStore';
-import { SUPPORTED_LANGUAGES, applyDocumentDirection } from '../i18n';
-import i18n from '../i18n';
 import { BrandLogo } from '../components/BrandLogo';
 
-const loginSchema = z.object({
-  identifier: z.string().min(3, 'Enter email or mobile number'),
-  password: z.string().min(4, 'Password must be at least 4 characters'),
-});
-
-const registerSchema = z.object({
-  full_name: z.string().min(2, 'Full name is required'),
-  phone: z.string().min(8, 'Valid mobile number is required'),
-  email: z.string().email('Enter valid email').optional().or(z.literal('')),
-  password: z.string().min(8, 'Minimum 8 characters'),
-  date_of_birth: z.string().min(4),
-  gender: z.string(),
-  blood_group: z.string(),
-  has_smartphone: z.boolean(),
-});
-
-const ROLE_HOME: Record<UserRole, string> = {
-  patient: '/patient',
-  super_admin: '/super-admin',
-};
+const ROLE_HOME: Record<UserRole, string> = { patient: '/patient', super_admin: '/super-admin' };
+const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
+const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
 
 export const LoginPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const [mode, setMode] = useState<'login' | 'register'>(
-    searchParams.get('tab') === 'register' ? 'register' : 'login'
-  );
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [loadingRole, setLoadingRole] = useState<string | null>(null);
-  const { setAuth, pushToast, setLanguage } = useAuthStore();
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState<'login' | 'register'>(params.get('tab') === 'register' ? 'register' : 'login');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [needMfa, setNeedMfa] = useState(false);
+  const { setAuth, pushToast } = useAuthStore();
   const navigate = useNavigate();
 
-  const loginForm = useForm<z.infer<typeof loginSchema>>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { identifier: 'aarav.sharma@demo.swasthya.in', password: 'Swasthya@2026' },
-  });
+  const [login, setLogin] = useState({ identifier: '', password: '', totp: '' });
+  const [reg, setReg] = useState({ full_name: '', email: '', phone: '', password: '', date_of_birth: '', gender: 'Prefer not to say', blood_group: 'Unknown' });
 
-  const regForm = useForm<z.infer<typeof registerSchema>>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: {
-      full_name: '',
-      phone: '',
-      email: '',
-      password: '',
-      date_of_birth: '1988-05-15',
-      gender: 'Female',
-      blood_group: 'O+',
-      has_smartphone: true,
-    },
-  });
+  const finish = (token: string, user: AuthUser) => { setAuth(token, user); navigate(ROLE_HOME[user.role]); };
 
-  const completeLogin = async (token: string, user: AuthUser) => {
-    setAuth(token, user);
-    await i18n.changeLanguage(user.preferred_language || 'en');
-    applyDocumentDirection(user.preferred_language || 'en');
-    setLanguage(user.preferred_language || 'en');
-    navigate(ROLE_HOME[user.role]);
-  };
-
-  const [needMfa, setNeedMfa] = useState(false);
-  const [mfaCode, setMfaCode] = useState('');
-
-  const onLoginSubmit = async (values: z.infer<typeof loginSchema>) => {
-    setErrorMsg(null);
+  const onLogin = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null);
     try {
-      // Raw fetch: a 401 here means "wrong password" or "code needed", not an expired session.
+      // Raw fetch: a 401 here means a wrong password or a missing code, not an expired session.
       const r = await fetch('/api/auth/login', {
-        method: 'POST',
+        method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'swasthya-web' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ ...values, totp: mfaCode || undefined }),
+        body: JSON.stringify({ identifier: login.identifier.trim(), password: login.password, totp: login.totp || undefined }),
       });
-      const body = (await r.json().catch(() => ({}))) as { token?: string; user?: AuthUser; error?: string; mfa_required?: boolean };
-      if (body.mfa_required) setNeedMfa(true);
-      if (!r.ok || !body.token || !body.user) throw new Error(body.error || 'Sign-in failed');
-      await completeLogin(body.token, body.user);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Sign-in failed');
-    }
+      const b = (await r.json().catch(() => ({}))) as { token?: string; user?: AuthUser; error?: string; mfa_required?: boolean };
+      if (b.mfa_required) setNeedMfa(true);
+      if (!r.ok || !b.token || !b.user) throw new Error(b.error || 'Sign-in failed.');
+      finish(b.token, b.user);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Sign-in failed.'); }
+    finally { setBusy(false); }
   };
 
-  const onRegisterSubmit = async (values: z.infer<typeof registerSchema>) => {
-    setErrorMsg(null);
+  const onRegister = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null);
     try {
       const res = await apiFetch<{ token: string; user: AuthUser; health_id: string }>('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ ...values, preferred_language: i18n.language }),
+        body: JSON.stringify({ ...reg, date_of_birth: reg.date_of_birth || undefined }),
       });
       pushToast('success', `Account created. Your Health ID is ${res.health_id}`);
-      await completeLogin(res.token, res.user);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Registration failed');
-    }
+      finish(res.token, res.user);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Registration failed.'); }
+    finally { setBusy(false); }
   };
 
-  const handleDemoRole = async (role: UserRole, email?: string) => {
-    setLoadingRole(email || role);
-    setErrorMsg(null);
+  const demo = async () => {
+    setBusy(true); setError(null);
     try {
       const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/demo-login', {
-        method: 'POST',
-        body: JSON.stringify(email ? { role, email } : { role }),
+        method: 'POST', body: JSON.stringify({ role: 'patient', email: 'aarav.sharma@demo.swasthya.in' }),
       });
-      await completeLogin(res.token, res.user);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Demo sign-in failed');
-    } finally {
-      setLoadingRole(null);
-    }
+      finish(res.token, res.user);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Demo is not available.'); }
+    finally { setBusy(false); }
   };
+
+  const tab = (m: 'login' | 'register', label: string) => (
+    <button type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null); }}
+      className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode === m ? 'bg-white text-[#123047] shadow-sm' : 'text-slate-600'}`}>{label}</button>
+  );
 
   return (
     <div className="min-h-screen bg-[#EFF8FA] flex flex-col">
-      <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-12 flex items-center justify-between gap-3 sm:gap-8">
-        <button onClick={() => navigate('/')} className="whitespace-nowrap shrink-0">
-          <BrandLogo variant="default" size="md" />
-        </button>
-
-        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-          <button
-            onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#087F8C]"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Overview</span>
-          </button>
-        </div>
+      <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
+        <Link to="/" aria-label="SWASTHYA home"><BrandLogo variant="default" size="md" /></Link>
+        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#087F8C]"><ArrowLeft className="w-3.5 h-3.5" /> Back to site</Link>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        <section className="lg:col-span-6 space-y-6 pt-2">
-          <p className="text-xs font-semibold text-[#087F8C] tracking-wide">
-            Your health information, shared only when you choose
-          </p>
-          <h1 className="text-3xl lg:text-4xl font-bold text-[#123047] tracking-tight text-balance leading-tight">
-            One Health Record. Everywhere.
-          </h1>
-          <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-            Keep your records in one secure place, carry a digital Health ID, and share only what you choose with a QR code that expires.</p>
+      <main className="flex-1 px-4 py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-md">
+          <h1 className="text-2xl font-bold text-[#123047]">{mode === 'login' ? 'Welcome back' : 'Create your Health ID'}</h1>
+          <p className="mt-1 text-sm text-slate-600">{mode === 'login' ? 'Sign in to your records.' : 'It takes a minute. You get your Health ID straight away.'}</p>
 
-          <div className="border-t border-slate-200 pt-6 space-y-4">
-            <h2 className="text-sm font-semibold text-[#123047]">Try the demo (synthetic patient data)</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {[
-                { role: 'patient' as UserRole, key: 'patient', title: 'Patient Portal', sub: 'Aarav Sharma · SW-8K29-X7P4' },
-                { role: 'patient' as UserRole, key: 'patient-keypad', email: 'kamla.devi@demo.swasthya.in', title: 'Demo patient', sub: 'Kamla Devi · SW-3P91-K2M8' },
-                { role: 'lab_admin' as UserRole, key: 'lab_admin', title: 'Diagnostic Laboratory', sub: 'MetroPath Reference Lab' },
-              ].map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  disabled={loadingRole !== null}
-                  onClick={() => handleDemoRole(item.role, item.email)}
-                  className="text-start p-3 bg-white border border-slate-200 rounded-lg hover:border-[#087F8C] transition-colors disabled:opacity-60"
-                >
-                  <p className="text-sm font-semibold text-[#123047]">
-                    {loadingRole === (item.email || item.role) ? 'Signing in…' : item.title}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">{item.sub}</p>
-                </button>
-              ))}
-            </div>
-          </div>
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+            <div role="tablist" className="flex gap-1 rounded-xl bg-slate-100 p-1">{tab('login', 'Sign in')}{tab('register', 'Create account')}</div>
 
-          <div className="flex items-start gap-2.5 text-xs text-slate-500 pt-2">
-            <ShieldCheck className="w-4 h-4 text-[#087F8C] shrink-0 mt-0.5" />
-            <span>
-              Demo records are made-up test data.</span>
-          </div>
-        </section>
-
-        <section className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-6 lg:p-8 space-y-6">
-          <div className="flex items-center gap-1 p-1 bg-[#EFF8FA] rounded-lg">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setErrorMsg(null);
-              }}
-              className={`flex-1 py-2 text-xs font-semibold rounded-md transition-colors ${
-                mode === 'login' ? 'bg-white text-[#123047] shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setErrorMsg(null);
-              }}
-              className={`flex-1 py-2 text-xs font-semibold rounded-md transition-colors ${
-                mode === 'register' ? 'bg-white text-[#123047] shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              Create Patient Health ID
-            </button>
-          </div>
-
-          {errorMsg && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-800">
-              {errorMsg}
-            </div>
-          )}
-
-          {mode === 'login' ? (
-            <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">Email or Mobile Number</label>
-                <input
-                  type="text"
-                  {...loginForm.register('identifier')}
-                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#087F8C]"
-                />
-                {loginForm.formState.errors.identifier && (
-                  <p className="text-xs text-red-600 mt-1">{loginForm.formState.errors.identifier.message}</p>
+            {mode === 'login' ? (
+              <form onSubmit={onLogin} className="mt-5 space-y-4">
+                <div><label htmlFor="l-id" className={labelCls}>Email or phone</label>
+                  <input id="l-id" className={inputCls} autoComplete="username" value={login.identifier} onChange={(e) => setLogin({ ...login, identifier: e.target.value })} required /></div>
+                <div><label htmlFor="l-pw" className={labelCls}>Password</label>
+                  <input id="l-pw" type="password" className={inputCls} autoComplete="current-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} required /></div>
+                {needMfa && (
+                  <div><label htmlFor="l-totp" className={labelCls}>Authenticator code</label>
+                    <input id="l-totp" inputMode="numeric" className={inputCls} autoComplete="one-time-code" value={login.totp} onChange={(e) => setLogin({ ...login, totp: e.target.value })} maxLength={10} required /></div>
                 )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">Password</label>
-                <input
-                  type="password"
-                  {...loginForm.register('password')}
-                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#087F8C]"
-                />
-                {loginForm.formState.errors.password && (
-                  <p className="text-xs text-red-600 mt-1">{loginForm.formState.errors.password.message}</p>
-                )}
-              </div>
-              {needMfa && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1.5">Authenticator code</label>
-                  <input
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={mfaCode}
-                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="6-digit code"
-                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-[#087F8C]"
-                  />
+                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] py-3 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Sign in</button>
+              </form>
+            ) : (
+              <form onSubmit={onRegister} className="mt-5 space-y-4">
+                <div><label htmlFor="r-name" className={labelCls}>Full name</label>
+                  <input id="r-name" className={inputCls} autoComplete="name" value={reg.full_name} onChange={(e) => setReg({ ...reg, full_name: e.target.value })} required minLength={2} maxLength={120} /></div>
+                <div><label htmlFor="r-email" className={labelCls}>Email</label>
+                  <input id="r-email" type="email" className={inputCls} autoComplete="email" value={reg.email} onChange={(e) => setReg({ ...reg, email: e.target.value })} required /></div>
+                <div><label htmlFor="r-phone" className={labelCls}>Mobile number (optional)</label>
+                  <input id="r-phone" type="tel" className={inputCls} autoComplete="tel" placeholder="+91 98000 12345" value={reg.phone} onChange={(e) => setReg({ ...reg, phone: e.target.value })} maxLength={20} /></div>
+                <div><label htmlFor="r-pw" className={labelCls}>Password</label>
+                  <input id="r-pw" type="password" className={inputCls} autoComplete="new-password" value={reg.password} onChange={(e) => setReg({ ...reg, password: e.target.value })} required minLength={8} maxLength={128} />
+                  <p className="mt-1 text-xs text-slate-500">At least 8 characters. Avoid common passwords.</p></div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="col-span-3 sm:col-span-1"><label htmlFor="r-dob" className={labelCls}>Date of birth</label>
+                    <input id="r-dob" type="date" className={inputCls} value={reg.date_of_birth} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setReg({ ...reg, date_of_birth: e.target.value })} required /></div>
+                  <div className="col-span-3 sm:col-span-1"><label htmlFor="r-g" className={labelCls}>Gender</label>
+                    <select id="r-g" className={inputCls} value={reg.gender} onChange={(e) => setReg({ ...reg, gender: e.target.value })}>{['Female', 'Male', 'Other', 'Prefer not to say'].map((g) => <option key={g}>{g}</option>)}</select></div>
+                  <div className="col-span-3 sm:col-span-1"><label htmlFor="r-b" className={labelCls}>Blood group</label>
+                    <select id="r-b" className={inputCls} value={reg.blood_group} onChange={(e) => setReg({ ...reg, blood_group: e.target.value })}>{BLOOD.map((b) => <option key={b}>{b}</option>)}</select></div>
                 </div>
-              )}
-              <button
-                type="submit"
-                disabled={loginForm.formState.isSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#087F8C] text-white rounded-lg text-sm font-semibold hover:bg-[#06636D] disabled:opacity-60"
-              >
-                <LogIn className="w-4 h-4" />
-                {loginForm.formState.isSubmitting ? 'Verifying…' : 'Sign In Securely'}
-              </button>
-              <div className="flex items-center gap-2 text-xs text-slate-500 pt-1">
-                <Lock className="w-3.5 h-3.5 text-slate-400" />
-                <span>Backend-enforced JWT + RBAC session security</span>
-              </div>
-            </form>
-          ) : (
-            <form onSubmit={regForm.handleSubmit(onRegisterSubmit)} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    {...regForm.register('full_name')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Mobile Number</label>
-                  <input
-                    type="text"
-                    placeholder="+919800012345"
-                    {...regForm.register('phone')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Email (Optional for keypad users)</label>
-                  <input
-                    type="email"
-                    {...regForm.register('email')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Password</label>
-                  <input
-                    type="password"
-                    {...regForm.register('password')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">DOB</label>
-                  <input
-                    type="date"
-                    {...regForm.register('date_of_birth')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
-                  <select {...regForm.register('gender')} className="w-full px-2.5 py-2 border border-slate-200 rounded-lg text-xs bg-white">
-                    <option value="Female">Female</option>
-                    <option value="Male">Male</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Blood Group</label>
-                  <select {...regForm.register('blood_group')} className="w-full px-2.5 py-2 border border-slate-200 rounded-lg text-xs bg-white">
-                    {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <label className="flex items-start gap-2.5 p-3 bg-[#EFF8FA] border border-slate-200 rounded-lg cursor-pointer">
-                <input type="checkbox" {...regForm.register('has_smartphone')} className="mt-0.5 accent-[#087F8C]" />
-                <span className="text-xs text-slate-700">
-                  <strong className="inline-flex items-center gap-1">
-                    <Smartphone className="w-3.5 h-3.5 text-[#087F8C]" /> Patient uses a smartphone
-                  </strong>
-                  <span className="block text-slate-500 mt-0.5">
-                    Uncheck to enable SMS Health ID + Printable QR Card + Assisted-Consent mode for keypad phones.
-                  </span>
-                </span>
-              </label>
-              <button
-                type="submit"
-                disabled={regForm.formState.isSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#087F8C] text-white rounded-lg text-sm font-semibold hover:bg-[#06636D] disabled:opacity-60"
-              >
-                <UserPlus className="w-4 h-4" />
-                {regForm.formState.isSubmitting ? 'Issuing Health ID…' : 'Register & Generate Health ID'}
-              </button>
-            </form>
-          )}
-        </section>
+                <p className="text-xs text-slate-500">By creating an account you agree to the <Link to="/terms" className="underline">terms</Link> and <Link to="/privacy-policy" className="underline">privacy policy</Link>.</p>
+                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] py-3 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Create account</button>
+              </form>
+            )}
+          </div>
+
+          <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white/60 p-4">
+            <p className="text-sm font-semibold text-[#123047]">Just looking?</p>
+            <p className="mt-1 text-xs text-slate-600">Open a demo account with made-up records. No sign-up needed.</p>
+            <button onClick={demo} disabled={busy} className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open demo</button>
+          </div>
+          <p className="mt-4 flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="w-4 h-4 shrink-0 text-[#087F8C]" /> Your records are encrypted and shared only through QR sessions you create.</p>
+        </div>
       </main>
     </div>
   );

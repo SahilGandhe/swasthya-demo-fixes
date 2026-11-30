@@ -129,6 +129,14 @@ export function runEnterpriseMigrations() {
     CREATE INDEX IF NOT EXISTS idx_sharing_logs_patient ON sharing_access_logs(patient_id, accessed_at);
     CREATE INDEX IF NOT EXISTS idx_sharing_logs_session ON sharing_access_logs(sharing_session_id, accessed_at);
 
+    CREATE TABLE IF NOT EXISTS contact_messages (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS sharing_consents (
       id TEXT PRIMARY KEY,
       patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,

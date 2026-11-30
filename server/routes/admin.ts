@@ -91,7 +91,8 @@ router.get('/support', ...admin, (_req: AuthedRequest, res) => {
     `SELECT t.id, t.category, t.subject, t.description, t.status, t.admin_notes, t.created_at, u.full_name AS user_name, u.email AS user_email
      FROM support_tickets t JOIN users u ON u.id = t.user_id ORDER BY t.created_at DESC LIMIT 200`
   ).all();
-  res.json({ tickets: rows });
+  const messages = db.prepare('SELECT id, name, email, message, created_at FROM contact_messages ORDER BY created_at DESC LIMIT 100').all();
+  res.json({ tickets: rows, messages });
 });
 
 router.patch('/support/:id', ...admin, (req: AuthedRequest, res) => {

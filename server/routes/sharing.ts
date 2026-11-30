@@ -28,7 +28,8 @@ export const patientRouter = Router();
 export const accessRouter = Router();
 
 function hashToken(token: string) {
-  return crypto.createHash('sha256').update(token).digest('hex');
+  // Keyed hash: a leaked database alone is not enough to check guessed tokens.
+  return crypto.createHmac('sha256', process.env.TOKEN_HASH_PEPPER || 'swasthya-token-hash').update(token).digest('hex');
 }
 function clientHash(ip: string | undefined) {
   return crypto.createHash('sha256').update(`${ip || ''}|swasthya-log`).digest('hex').slice(0, 16);

@@ -22,7 +22,7 @@ const PLACEHOLDER_SECRETS = new Set([
  * replaced (e.g. a fresh container), which is acceptable for a demo.
  */
 function resolveJwtSecret(): string {
-  const fromEnv = (process.env.JWT_SECRET || '').trim();
+  const fromEnv = (process.env.SESSION_SECRET || process.env.JWT_SECRET || '').trim();
   if (fromEnv.length >= 32 && !PLACEHOLDER_SECRETS.has(fromEnv)) {
     return fromEnv;
   }

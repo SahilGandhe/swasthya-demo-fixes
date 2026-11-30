@@ -127,6 +127,46 @@ export function runEnterpriseMigrations() {
     CREATE INDEX IF NOT EXISTS idx_med_docs_live ON medical_documents(patient_id, deleted_at);
   `);
 
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sharing_sessions (
+      id TEXT PRIMARY KEY,
+      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      label TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT '',
+      scopes_json TEXT NOT NULL,
+      document_ids_json TEXT NOT NULL DEFAULT '[]',
+      pin_hash TEXT,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      created_at TEXT NOT NULL,
+      access_count INTEGER NOT NULL DEFAULT 0,
+      last_accessed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_sharing_patient ON sharing_sessions(patient_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS sharing_access_logs (
+      id TEXT PRIMARY KEY,
+      sharing_session_id TEXT REFERENCES sharing_sessions(id) ON DELETE CASCADE,
+      patient_id TEXT REFERENCES patients(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      status TEXT NOT NULL,
+      client_hash TEXT,
+      user_agent TEXT,
+      accessed_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sharing_logs_patient ON sharing_access_logs(patient_id, accessed_at);
+    CREATE INDEX IF NOT EXISTS idx_sharing_logs_session ON sharing_access_logs(sharing_session_id, accessed_at);
+
+    CREATE TABLE IF NOT EXISTS sharing_consents (
+      id TEXT PRIMARY KEY,
+      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+      sharing_session_id TEXT NOT NULL REFERENCES sharing_sessions(id) ON DELETE CASCADE,
+      consent_type TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
   db.prepare('INSERT OR IGNORE INTO schema_migrations (id, applied_at) VALUES (?, ?)').run(
     '2026-11-28-enterprise-layer',
     new Date().toISOString()

@@ -14,6 +14,7 @@ import patientRoutes from './server/routes/patients.ts';
 import recordsRoutes from './server/routes/records.ts';
 import consentRoutes from './server/routes/consent.ts';
 import adminRoutes from './server/routes/admin.ts';
+import { patientRouter as sharingRoutes, accessRouter as accessRoutes } from './server/routes/sharing.ts';
 
 // A failed background task (for example a document-processing worker) must never take the whole
 // service down for every user: log a short, non-sensitive line and keep serving.
@@ -117,6 +118,8 @@ async function startServer() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/uploads', uploadsRoutes);
   app.use('/api/shared', sharedRoutes);
+  app.use('/api/sharing', sharingRoutes);
+  app.use('/api/access', accessRoutes);
 
   // Unknown API routes return JSON instead of falling through to the HTML app shell.
   app.use('/api', (_req, res) => {

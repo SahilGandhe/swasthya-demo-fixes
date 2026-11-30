@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:demo": "node scripts/demo-tests.mjs",
+    "test:sharing": "node scripts/sharing-tests.mjs",
     "test:security": "node scripts/security-tests.mjs",
     "setup:ocr": "node scripts/setup-ocr.mjs",
     "postinstall": "npm run setup:ocr"

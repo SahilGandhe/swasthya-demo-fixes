@@ -36,6 +36,9 @@
   .print-only {
     display: block !important;
   }
+  aside, nav, header { display: none !important; }
+  main { padding: 0 !important; }
+  body { background: #fff !important; }
 }
 
 /* The fixed splash never participates in page layout. Its critical shell is

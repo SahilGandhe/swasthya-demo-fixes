@@ -72,7 +72,7 @@ export const AccountSecurityPage: React.FC = () => {
         <button className="px-4 py-2 border border-rose-200 text-rose-700 rounded-lg text-xs" onClick={async () => { try { await post('/api/auth/logout-all'); logout(); } catch (e) { pushToast('error', e instanceof Error ? e.message : 'Failed'); } }}>Sign out everywhere</button>
       </section>
 
-      <p className="xl:col-span-2 text-[11px] text-slate-500 flex items-start gap-1.5"><ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />Your files are encrypted on our servers. SWASTHYA can read them while processing them for you (for example to show them or, with your permission, summarise them), so this is not end-to-end encryption.</p>
+      <p className="xl:col-span-2 text-[11px] text-slate-500 flex items-start gap-1.5"><ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />Your files are encrypted on our servers. SWASTHYA can read them while processing them for you (for example to show them to you), so this is not end-to-end encryption.</p>
       </div>
     </div>
   );

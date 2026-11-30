@@ -35,7 +35,7 @@ const Steps: React.FC<{ items: Array<[string, string]> }> = ({ items }) => (
 );
 
 const STEPS: Array<[string, string]> = [
-  ['Create your account', 'Sign up with your name, phone and a password. You get a Health ID right away.'],
+  ['Create your account', 'Sign up with your name, email and a password. You get a Health ID right away.'],
   ['Add your records', 'Upload reports and prescriptions. They are encrypted when stored.'],
   ['Create a QR session', 'Choose what to share, for how long, and add an optional PIN.'],
   ['Show the QR', 'The other person scans it and sees only what you chose. You can revoke it any time.'],

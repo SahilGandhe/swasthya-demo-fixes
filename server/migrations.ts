@@ -63,22 +63,6 @@ export function runEnterpriseMigrations() {
     );
     CREATE INDEX IF NOT EXISTS idx_jobs_queue ON jobs(status, run_after);
 
-    CREATE TABLE IF NOT EXISTS document_shares (
-      id TEXT PRIMARY KEY,
-      document_id TEXT NOT NULL REFERENCES medical_documents(id) ON DELETE CASCADE,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      created_by_user_id TEXT NOT NULL REFERENCES users(id),
-      token_hash TEXT NOT NULL UNIQUE,
-      label TEXT NOT NULL DEFAULT '',
-      expires_at TEXT NOT NULL,
-      max_views INTEGER NOT NULL DEFAULT 5,
-      view_count INTEGER NOT NULL DEFAULT 0,
-      passcode_hash TEXT,
-      revoked_at TEXT,
-      last_viewed_at TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_shares_doc ON document_shares(document_id, revoked_at);
 
     CREATE TABLE IF NOT EXISTS audit_chain (
       seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -92,16 +76,6 @@ export function runEnterpriseMigrations() {
       hash TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS qr_tokens (
-      jti TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      created_by_user_id TEXT NOT NULL REFERENCES users(id),
-      expires_at TEXT NOT NULL,
-      used_at TEXT,
-      revoked_at TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_qr_patient ON qr_tokens(patient_id, revoked_at, expires_at);
   `);
 
   addColumn('medical_documents', 'enc_version', 'INTEGER NOT NULL DEFAULT 0');
@@ -118,12 +92,9 @@ export function runEnterpriseMigrations() {
   addColumn('users', 'totp_enabled', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('users', 'password_changed_at', 'TEXT');
   addColumn('users', 'totp_last_step', 'INTEGER NOT NULL DEFAULT 0');
-  addColumn('patients', 'ai_consent_at', 'TEXT');
-  addColumn('patients', 'ai_consent_by', 'TEXT');
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_med_docs_cat ON medical_documents(patient_id, category, document_date);
-    CREATE INDEX IF NOT EXISTS idx_access_logs_actor ON access_logs(actor_user_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_med_docs_live ON medical_documents(patient_id, deleted_at);
   `);
 

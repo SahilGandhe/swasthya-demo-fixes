@@ -39,7 +39,7 @@ export function runMigrations() {
       phone TEXT UNIQUE,
       password_hash TEXT NOT NULL,
       full_name TEXT NOT NULL,
-      role TEXT NOT NULL CHECK(role IN ('patient','doctor','hospital_admin','lab_admin','super_admin')),
+      role TEXT NOT NULL CHECK(role IN ('patient','super_admin')),
       preferred_language TEXT NOT NULL DEFAULT 'en',
       mfa_enabled INTEGER NOT NULL DEFAULT 0,
       is_verified INTEGER NOT NULL DEFAULT 1,
@@ -47,62 +47,10 @@ export function runMigrations() {
       created_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS hospitals (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      city TEXT NOT NULL,
-      state TEXT NOT NULL,
-      country TEXT NOT NULL DEFAULT 'India',
-      accreditation TEXT NOT NULL,
-      verification_status TEXT NOT NULL DEFAULT 'verified',
-      emergency_phone TEXT NOT NULL,
-      api_enabled INTEGER NOT NULL DEFAULT 1,
-      is_demo INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS laboratories (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      city TEXT NOT NULL,
-      accreditation TEXT NOT NULL,
-      api_key_prefix TEXT NOT NULL,
-      verification_status TEXT NOT NULL DEFAULT 'verified',
-      is_demo INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS doctors (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      hospital_id TEXT REFERENCES hospitals(id),
-      specialty TEXT NOT NULL,
-      registration_number TEXT NOT NULL,
-      verification_status TEXT NOT NULL DEFAULT 'verified',
-      consultation_fee_inr INTEGER NOT NULL DEFAULT 800,
-      available_days TEXT NOT NULL DEFAULT 'Mon-Sat',
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS hospital_staff (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      hospital_id TEXT NOT NULL REFERENCES hospitals(id) ON DELETE CASCADE,
-      staff_role TEXT NOT NULL,
-      department TEXT NOT NULL,
-      permissions_json TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active',
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS laboratory_staff (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      lab_id TEXT NOT NULL REFERENCES laboratories(id) ON DELETE CASCADE,
-      staff_role TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active',
-      created_at TEXT NOT NULL
-    );
     CREATE TABLE IF NOT EXISTS patients (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -110,8 +58,6 @@ export function runMigrations() {
       gender TEXT NOT NULL,
       blood_group TEXT NOT NULL,
       has_smartphone INTEGER NOT NULL DEFAULT 1,
-      abha_linked INTEGER NOT NULL DEFAULT 0,
-      abha_number_masked TEXT,
       emergency_contact_name TEXT,
       emergency_contact_phone TEXT,
       jurisdiction TEXT NOT NULL DEFAULT 'IN',
@@ -141,8 +87,8 @@ export function runMigrations() {
       id TEXT PRIMARY KEY,
       patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
       uploaded_by_user_id TEXT NOT NULL REFERENCES users(id),
-      source_hospital_id TEXT REFERENCES hospitals(id),
-      source_lab_id TEXT REFERENCES laboratories(id),
+      source_hospital_id TEXT,
+      source_lab_id TEXT,
       facility_name TEXT NOT NULL,
       title TEXT NOT NULL,
       category TEXT NOT NULL CHECK(category IN ('lab_report','prescription','discharge_summary','radiology_dicom','consultation_note')),
@@ -215,172 +161,22 @@ export function runMigrations() {
       status TEXT NOT NULL DEFAULT 'active'
     );
 
-    CREATE TABLE IF NOT EXISTS prescriptions (
-      id TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      doctor_id TEXT NOT NULL REFERENCES doctors(id),
-      document_id TEXT REFERENCES medical_documents(id),
-      notes TEXT NOT NULL,
-      issued_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS appointments (
-      id TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      doctor_id TEXT REFERENCES doctors(id),
-      hospital_id TEXT REFERENCES hospitals(id),
-      service_type TEXT NOT NULL,
-      scheduled_at TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'confirmed',
-      reason TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS consent_records (
-      id TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      grantee_user_id TEXT REFERENCES users(id),
-      grantee_hospital_id TEXT REFERENCES hospitals(id),
-      grantee_name TEXT NOT NULL,
-      grantee_role TEXT NOT NULL,
-      purpose TEXT NOT NULL,
-      scope_categories_json TEXT NOT NULL,
-      scope_document_ids_json TEXT NOT NULL DEFAULT '[]',
-      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked','expired')),
-      verification_method TEXT NOT NULL,
-      granted_at TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      revoked_at TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_consent_patient ON consent_records(patient_id, status);
 
-    CREATE TABLE IF NOT EXISTS access_logs (
-      id TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      actor_user_id TEXT NOT NULL REFERENCES users(id),
-      actor_name TEXT NOT NULL,
-      actor_role TEXT NOT NULL,
-      facility_name TEXT NOT NULL,
-      action TEXT NOT NULL,
-      purpose TEXT NOT NULL,
-      records_accessed_json TEXT NOT NULL,
-      is_emergency_break_glass INTEGER NOT NULL DEFAULT 0,
-      emergency_reason TEXT,
-      ip_address TEXT NOT NULL DEFAULT '127.0.0.1',
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_access_logs_patient ON access_logs(patient_id, created_at);
 
     CREATE TABLE IF NOT EXISTS revoked_tokens (
       jti TEXT PRIMARY KEY,
       expires_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS otp_verifications (
-      id TEXT PRIMARY KEY,
-      target_phone_or_id TEXT NOT NULL,
-      patient_id TEXT REFERENCES patients(id),
-      otp_code_hash TEXT NOT NULL,
-      purpose TEXT NOT NULL,
-      channel TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      verified_at TEXT,
-      attempts INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS caregiver_permissions (
-      id TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      caregiver_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      caregiver_name TEXT NOT NULL,
-      relationship TEXT NOT NULL,
-      can_view_records INTEGER NOT NULL DEFAULT 1,
-      can_upload_records INTEGER NOT NULL DEFAULT 0,
-      can_manage_consent INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'active',
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS ai_summaries (
-      id TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      requested_by_user_id TEXT NOT NULL REFERENCES users(id),
-      summary_type TEXT NOT NULL CHECK(summary_type IN ('doctor_clinical','patient_companion')),
-      language TEXT NOT NULL DEFAULT 'en',
-      model_name TEXT NOT NULL,
-      prompt_version TEXT NOT NULL,
-      structured_json TEXT NOT NULL,
-      validation_status TEXT NOT NULL,
-      source_doc_ids_json TEXT NOT NULL,
-      latency_ms INTEGER NOT NULL,
-      token_usage_json TEXT NOT NULL,
-      estimated_cost_usd REAL NOT NULL DEFAULT 0,
-      reviewer_feedback_json TEXT,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS ai_summary_sources (
-      id TEXT PRIMARY KEY,
-      ai_summary_id TEXT NOT NULL REFERENCES ai_summaries(id) ON DELETE CASCADE,
-      statement_key TEXT NOT NULL,
-      document_id TEXT NOT NULL REFERENCES medical_documents(id) ON DELETE CASCADE,
-      document_name TEXT NOT NULL,
-      facility_name TEXT NOT NULL,
-      report_date TEXT NOT NULL,
-      page_ref TEXT NOT NULL,
-      verified INTEGER NOT NULL DEFAULT 1
-    );
 
-    CREATE TABLE IF NOT EXISTS report_comparisons (
-      id TEXT PRIMARY KEY,
-      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-      canonical_code TEXT NOT NULL,
-      doc_a_id TEXT NOT NULL REFERENCES medical_documents(id),
-      doc_b_id TEXT NOT NULL REFERENCES medical_documents(id),
-      compatible INTEGER NOT NULL,
-      incompatibility_reason TEXT,
-      delta_summary_json TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS subscriptions (
-      id TEXT PRIMARY KEY,
-      subscriber_user_id TEXT NOT NULL REFERENCES users(id),
-      subscriber_type TEXT NOT NULL,
-      plan_code TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active',
-      provider TEXT NOT NULL DEFAULT 'razorpay',
-      amount_cents INTEGER NOT NULL,
-      currency TEXT NOT NULL DEFAULT 'INR',
-      current_period_end TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS payment_transactions (
-      id TEXT PRIMARY KEY,
-      subscription_id TEXT REFERENCES subscriptions(id),
-      user_id TEXT NOT NULL REFERENCES users(id),
-      provider TEXT NOT NULL,
-      order_id TEXT NOT NULL,
-      payment_id TEXT,
-      signature_verified INTEGER NOT NULL DEFAULT 0,
-      amount_cents INTEGER NOT NULL,
-      currency TEXT NOT NULL,
-      status TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
 
-    CREATE TABLE IF NOT EXISTS invoices (
-      id TEXT PRIMARY KEY,
-      transaction_id TEXT NOT NULL REFERENCES payment_transactions(id),
-      user_id TEXT NOT NULL REFERENCES users(id),
-      invoice_number TEXT UNIQUE NOT NULL,
-      amount_cents INTEGER NOT NULL,
-      currency TEXT NOT NULL,
-      line_items_json TEXT NOT NULL,
-      issued_at TEXT NOT NULL
-    );
 
     CREATE TABLE IF NOT EXISTS support_tickets (
       id TEXT PRIMARY KEY,
@@ -403,41 +199,15 @@ export function runMigrations() {
       created_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS integration_configurations (
-      id TEXT PRIMARY KEY,
-      facility_type TEXT NOT NULL,
-      facility_id TEXT NOT NULL,
-      provider_name TEXT NOT NULL,
-      webhook_url TEXT NOT NULL,
-      fhir_endpoint TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active',
-      last_synced_at TEXT NOT NULL
-    );
   `);
-
-  // Per-document consent scope (round 3). Guarded for databases created before this column existed.
-  const consentCols = db.prepare('PRAGMA table_info(consent_records)').all() as Array<{ name: string }>;
-  if (!consentCols.some((c) => c.name === 'scope_document_ids_json')) {
-    db.exec(`ALTER TABLE consent_records ADD COLUMN scope_document_ids_json TEXT NOT NULL DEFAULT '[]'`);
-  }
 
   // Indexes for lookups that run on every request or dashboard load (no schema/data change).
   db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_consent_grantee ON consent_records(patient_id, grantee_user_id, status, expires_at);
-    CREATE INDEX IF NOT EXISTS idx_otp_patient ON otp_verifications(patient_id, created_at);
-    CREATE INDEX IF NOT EXISTS idx_appointments_patient ON appointments(patient_id, scheduled_at);
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at);
-    CREATE INDEX IF NOT EXISTS idx_caregiver_patient ON caregiver_permissions(patient_id, caregiver_user_id);
-    CREATE INDEX IF NOT EXISTS idx_caregiver_user ON caregiver_permissions(caregiver_user_id);
     CREATE INDEX IF NOT EXISTS idx_diagnoses_patient ON diagnoses(patient_id);
     CREATE INDEX IF NOT EXISTS idx_medications_patient ON medications(patient_id);
   `);
 
-  // OTP brute-force guard (round 4). Guarded for databases created before this column existed.
-  const otpCols = db.prepare('PRAGMA table_info(otp_verifications)').all() as Array<{ name: string }>;
-  if (!otpCols.some((c) => c.name === 'attempts')) {
-    db.exec(`ALTER TABLE otp_verifications ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0`);
-  }
 }
 
 function sha256(text: string): string {
@@ -445,18 +215,31 @@ function sha256(text: string): string {
 }
 
 /**
- * Optional production hardening: when SUPER_ADMIN_PASSWORD (12+ characters) is set, the platform
- * super-admin account uses that password instead of the shared demo password. Nothing changes
- * when the variable is not set, so the demo behaves exactly as before.
+ * The administrator account comes from the environment: ADMIN_BOOTSTRAP_EMAIL and
+ * ADMIN_BOOTSTRAP_PASSWORD (12+ characters). If they are not set, no administrator is created
+ * (production) or a local-only account with a random password is created and the password is
+ * printed once to the server log (development).
  */
-export function applySuperAdminPasswordFromEnv() {
-  const pw = (process.env.SUPER_ADMIN_PASSWORD || '').trim();
-  if (!pw) return;
-  if (pw.length < 12) {
-    console.warn('[security] SUPER_ADMIN_PASSWORD is shorter than 12 characters and was ignored.');
+function seedAdminFromEnv(now: string) {
+  const email = (process.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+  let password = (process.env.ADMIN_BOOTSTRAP_PASSWORD || '').trim();
+  if (!email || password.length < 12) {
+    if (process.env.NODE_ENV === 'production') {
+      console.warn('[admin] ADMIN_BOOTSTRAP_EMAIL / ADMIN_BOOTSTRAP_PASSWORD not set (12+ chars). No administrator account was created.');
+      return;
+    }
+    password = crypto.randomBytes(12).toString('base64url');
+    console.warn(`[admin] Development administrator: admin@swasthya.local / ${password}  (shown once)`);
+    insertAdmin('admin@swasthya.local', password, now);
     return;
   }
-  db.prepare("UPDATE users SET password_hash = ? WHERE role = 'super_admin'").run(bcrypt.hashSync(pw, 12));
+  insertAdmin(email, password, now);
+}
+
+function insertAdmin(email: string, password: string, now: string) {
+  db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at)
+              VALUES ('usr-admin-1', ?, NULL, ?, 'Administrator', 'super_admin', 'en', 0, 1, 'active', ?)`)
+    .run(email, bcrypt.hashSync(password, 12), now);
 }
 
 export function seedDatabaseIfEmpty() {
@@ -466,59 +249,24 @@ export function seedDatabaseIfEmpty() {
   const now = new Date().toISOString();
   const demoPassHash = bcrypt.hashSync('Swasthya@2026', 10);
 
-  // 1. Users (all 5 roles + elderly keypad-phone patient)
+  // 1. Users: two synthetic demo patients plus the administrator from environment settings
   const insertUser = db.prepare(`
     INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
   `);
 
   insertUser.run('usr-patient-1', 'aarav.sharma@demo.swasthya.in', '+919820112233', demoPassHash, 'Aarav Sharma', 'patient', 'en', 0, 1, now);
-  insertUser.run('usr-patient-2', 'kamla.devi@demo.swasthya.in', '+919415009988', demoPassHash, 'Kamla Devi (Keypad SMS Profile)', 'patient', 'hi', 0, 1, now);
-  insertUser.run('usr-doctor-1', 'dr.meera.nair@demo.swasthya.in', '+919811223344', demoPassHash, 'Dr. Meera Nair, MD', 'doctor', 'en', 1, 1, now);
-  insertUser.run('usr-hosp-1', 'admin.citycare@demo.swasthya.in', '+919822334455', demoPassHash, 'Rohan Deshmukh (Hospital Admin)', 'hospital_admin', 'en', 1, 1, now);
-  insertUser.run('usr-lab-1', 'lab.metropolis@demo.swasthya.in', '+919833445566', demoPassHash, 'MetroPath Diagnostics Desk', 'lab_admin', 'en', 1, 1, now);
-  insertUser.run('usr-super-1', 'superadmin@swasthya.in', '+919800000001', demoPassHash, 'Platform Operations Lead', 'super_admin', 'en', 1, 1, now);
-
-  // 2. Hospitals & Labs (clearly marked is_demo = 1 synthetic/demo records)
-  const insertHosp = db.prepare(`
-    INSERT INTO hospitals (id, name, city, state, country, accreditation, verification_status, emergency_phone, api_enabled, is_demo, created_at)
-    VALUES (?, ?, ?, ?, 'India', ?, 'verified', ?, 1, 1, ?)
-  `);
-  insertHosp.run('hosp-1', 'City Care Multi-Specialty Hospital (Demo)', 'Pune', 'Maharashtra', 'NABH Accredited', '+91-20-6600-1100', now);
-  insertHosp.run('hosp-2', 'Sahyadri Heart & Metabolic Institute (Demo)', 'Mumbai', 'Maharashtra', 'NABH & JCI Demo', '+91-22-4400-9900', now);
-  insertHosp.run('hosp-3', 'Metro General Teaching Hospital (Demo)', 'Bengaluru', 'Karnataka', 'NABH Accredited', '+91-80-2211-4400', now);
-
-  const insertLab = db.prepare(`
-    INSERT INTO laboratories (id, name, city, accreditation, api_key_prefix, verification_status, is_demo, created_at)
-    VALUES (?, ?, ?, ?, ?, 'verified', 1, ?)
-  `);
-  insertLab.run('lab-1', 'MetroPath Diagnostics & Reference Lab (Demo)', 'Pune', 'NABL ISO 15189', 'mlab_live_98a2', now);
-  insertLab.run('lab-2', 'Suburban Clinical Pathology Network (Demo)', 'Mumbai', 'NABL Accredited', 'mlab_live_44c1', now);
-
-  // 3. Doctors & Hospital Staff
-  db.prepare(`
-    INSERT INTO doctors (id, user_id, hospital_id, specialty, registration_number, verification_status, consultation_fee_inr, available_days, created_at)
-    VALUES ('doc-1', 'usr-doctor-1', 'hosp-1', 'Internal Medicine & Diabetology', 'MMC-2016-48291', 'verified', 900, 'Mon-Sat · 09:30 - 17:30', ?)
-  `).run(now);
-
-  db.prepare(`
-    INSERT INTO hospital_staff (id, user_id, hospital_id, staff_role, department, permissions_json, status, created_at)
-    VALUES ('staff-1', 'usr-hosp-1', 'hosp-1', 'Medical Records & Interop Admin', 'Health Information Management', '["manage_staff","upload_records","view_audit","manage_billing"]', 'active', ?)
-  `).run(now);
-
-  db.prepare(`
-    INSERT INTO laboratory_staff (id, user_id, lab_id, staff_role, status, created_at)
-    VALUES ('labstaff-1', 'usr-lab-1', 'lab-1', 'Report Desk Admin', 'active', ?)
-  `).run(now);
+  insertUser.run('usr-patient-2', 'kamla.devi@demo.swasthya.in', '+919415009988', demoPassHash, 'Kamla Devi', 'patient', 'en', 0, 1, now);
+  seedAdminFromEnv(now);
 
   // 4. Patients & Health IDs
   db.prepare(`
-    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, abha_linked, abha_number_masked, emergency_contact_name, emergency_contact_phone, jurisdiction, created_at)
-    VALUES ('pat-1', 'usr-patient-1', '1982-06-14', 'Male', 'B+', 1, 1, '91-4820-XXXX-1932', 'Priya Sharma (Spouse)', '+919820112299', 'IN', ?)
+    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, emergency_contact_name, emergency_contact_phone, jurisdiction, created_at)
+    VALUES ('pat-1', 'usr-patient-1', '1982-06-14', 'Male', 'B+', 1, 'Priya Sharma (Spouse)', '+919820112299', 'IN', ?)
   `).run(now);
   db.prepare(`
-    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, abha_linked, abha_number_masked, emergency_contact_name, emergency_contact_phone, jurisdiction, created_at)
-    VALUES ('pat-2', 'usr-patient-2', '1954-11-02', 'Female', 'O+', 0, 0, NULL, 'Aarav Sharma (Son)', '+919820112233', 'IN', ?)
+    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, emergency_contact_name, emergency_contact_phone, jurisdiction, created_at)
+    VALUES ('pat-2', 'usr-patient-2', '1954-11-02', 'Female', 'O+', 0, 'Aarav Sharma (Son)', '+919820112233', 'IN', ?)
   `).run(now);
 
   db.prepare(`
@@ -557,9 +305,9 @@ export function seedDatabaseIfEmpty() {
     {
       id: 'doc-rec-1',
       patient_id: 'pat-1',
-      uploaded_by: 'usr-lab-1',
+      uploaded_by: 'usr-patient-1',
       hosp_id: null,
-      lab_id: 'lab-2',
+      lab_id: null,
       facility: 'Suburban Clinical Pathology Network (Demo)',
       title: 'Comprehensive Metabolic & Glycemic Panel — May 2025',
       category: 'lab_report',
@@ -578,8 +326,8 @@ PAGE 2: Sample collected fasting 08:15 AM. Verified by Dr. S. Kulkarni, MD Patho
     {
       id: 'doc-rec-2',
       patient_id: 'pat-1',
-      uploaded_by: 'usr-hosp-1',
-      hosp_id: 'hosp-2',
+      uploaded_by: 'usr-patient-1',
+      hosp_id: null,
       lab_id: null,
       facility: 'Sahyadri Heart & Metabolic Institute (Demo)',
       title: 'Cardiometabolic Consultation & Prescription',
@@ -600,9 +348,9 @@ CLINICIAN INSTRUCTIONS: 30 minutes brisk walk daily, limit refined carbohydrates
     {
       id: 'doc-rec-3',
       patient_id: 'pat-1',
-      uploaded_by: 'usr-lab-1',
+      uploaded_by: 'usr-patient-1',
       hosp_id: null,
-      lab_id: 'lab-1',
+      lab_id: null,
       facility: 'MetroPath Diagnostics & Reference Lab (Demo)',
       title: '6-Month Follow-Up Glycemic, Lipid & Renal Panel — Nov 2025',
       category: 'lab_report',
@@ -621,8 +369,8 @@ PAGE 2: Fasting venous sample. Verified by Dr. Ananya Iyer, MD Pathology.`
     {
       id: 'doc-rec-4',
       patient_id: 'pat-1',
-      uploaded_by: 'usr-hosp-1',
-      hosp_id: 'hosp-1',
+      uploaded_by: 'usr-patient-1',
+      hosp_id: null,
       lab_id: null,
       facility: 'City Care Multi-Specialty Hospital (Demo)',
       title: 'Day-Care Emergency Observation & Discharge Summary',
@@ -643,9 +391,9 @@ PAGE 3: RED FLAG INSTRUCTIONS: Return immediately if persistent vomiting, dizzin
     {
       id: 'doc-rec-5',
       patient_id: 'pat-1',
-      uploaded_by: 'usr-lab-1',
+      uploaded_by: 'usr-patient-1',
       hosp_id: null,
-      lab_id: 'lab-1',
+      lab_id: null,
       facility: 'MetroPath Diagnostics & Reference Lab (Demo)',
       title: 'Annual Preventive Cardiometabolic & Renal Panel — Nov 2026',
       category: 'lab_report',
@@ -665,8 +413,8 @@ PAGE 2: Verified by Dr. Ananya Iyer, MD Pathology. Note: Recent HbA1c performed 
     {
       id: 'doc-rec-6',
       patient_id: 'pat-2',
-      uploaded_by: 'usr-hosp-1',
-      hosp_id: 'hosp-1',
+      uploaded_by: 'usr-patient-1',
+      hosp_id: null,
       lab_id: null,
       facility: 'City Care Multi-Specialty Hospital (Demo)',
       title: 'Thyroid & Knee Orthopedic Follow-Up Note',
@@ -754,64 +502,6 @@ MEDICATIONS: Levothyroxine 50 mcg — Oral — Once daily empty stomach morning 
   insertMed.run('med-3', 'pat-1', 'doc-rec-2', 'Atorvastatin', '10 mg', 'Oral', 'Once daily at bedtime', 'Ongoing (90-day review)', 'Dr. Rajesh Deshpande, MD', '2025-05-18');
   insertMed.run('med-4', 'pat-2', 'doc-rec-6', 'Levothyroxine', '50 mcg', 'Oral', 'Once daily empty stomach', 'Ongoing', 'Dr. Meera Nair, MD', '2026-10-05');
 
-  // 9. Active Consent for Dr. Meera Nair (pat-1) + Caregiver Permission (pat-2 -> usr-patient-1)
-  const thirtyDaysLater = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  db.prepare(`
-    INSERT INTO consent_records (id, patient_id, grantee_user_id, grantee_hospital_id, grantee_name, grantee_role, purpose, scope_categories_json, status, verification_method, granted_at, expires_at)
-    VALUES ('cons-1', 'pat-1', 'usr-doctor-1', 'hosp-1', 'Dr. Meera Nair, MD (City Care Multi-Specialty)', 'doctor', 'Annual cardiometabolic review & consultation', '["lab_report","prescription","discharge_summary","consultation_note"]', 'active', 'qr_otp', ?, ?)
-  `).run(now, thirtyDaysLater);
-
-  db.prepare(`
-    INSERT INTO caregiver_permissions (id, patient_id, caregiver_user_id, caregiver_name, relationship, can_view_records, can_upload_records, can_manage_consent, status, created_at)
-    VALUES ('care-1', 'pat-2', 'usr-patient-1', 'Aarav Sharma', 'Son / Authorized Guardian', 1, 1, 1, 'active', ?)
-  `).run(now);
-
-  // 10. Access Logs
-  db.prepare(`
-    INSERT INTO access_logs (id, patient_id, actor_user_id, actor_name, actor_role, facility_name, action, purpose, records_accessed_json, is_emergency_break_glass, emergency_reason, created_at)
-    VALUES ('log-1', 'pat-1', 'usr-doctor-1', 'Dr. Meera Nair, MD', 'doctor', 'City Care Multi-Specialty Hospital (Demo)', 'VIEW_RECORDS', 'Annual cardiometabolic review', '["doc-rec-3","doc-rec-5"]', 0, NULL, ?)
-  `).run(now);
-  db.prepare(`
-    INSERT INTO access_logs (id, patient_id, actor_user_id, actor_name, actor_role, facility_name, action, purpose, records_accessed_json, is_emergency_break_glass, emergency_reason, created_at)
-    VALUES ('log-2', 'pat-1', 'usr-lab-1', 'MetroPath Diagnostics Desk', 'lab_admin', 'MetroPath Diagnostics & Reference Lab (Demo)', 'UPLOAD_REPORT', 'Structured lab report delivery', '["doc-rec-5"]', 0, NULL, ?)
-  `).run(now);
-
-  // 11. Appointments
-  const nextWeek = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16).replace('T', ' ');
-  db.prepare(`
-    INSERT INTO appointments (id, patient_id, doctor_id, hospital_id, service_type, scheduled_at, status, reason, created_at)
-    VALUES ('appt-1', 'pat-1', 'doc-1', 'hosp-1', 'consultation', ?, 'confirmed', 'Review November 2026 HbA1c & Vitamin D levels', ?)
-  `).run(nextWeek, now);
-
-  // 12. Subscriptions, Transactions & Invoices
-  db.prepare(`
-    INSERT INTO subscriptions (id, subscriber_user_id, subscriber_type, plan_code, status, provider, amount_cents, currency, current_period_end, created_at)
-    VALUES ('sub-1', 'usr-hosp-1', 'hospital', 'professional', 'active', 'razorpay', 1499900, 'INR', ?, ?)
-  `).run(thirtyDaysLater, now);
-
-  db.prepare(`
-    INSERT INTO payment_transactions (id, subscription_id, user_id, provider, order_id, payment_id, signature_verified, amount_cents, currency, status, created_at)
-    VALUES ('txn-1', 'sub-1', 'usr-hosp-1', 'razorpay', 'order_demo_99182', 'pay_demo_77213', 1, 1499900, 'INR', 'succeeded', ?)
-  `).run(now);
-
-  db.prepare(`
-    INSERT INTO invoices (id, transaction_id, user_id, invoice_number, amount_cents, currency, line_items_json, issued_at)
-    VALUES ('inv-1', 'txn-1', 'usr-hosp-1', 'MLV-INV-2026-0041', 1499900, 'INR', '[{"description":"Hospital Professional Plan (Monthly Interop & AI Quota)","amount_cents":1499900}]', ?)
-  `).run(now);
-
-  // 13. Support Tickets & Notifications & Integrations
-  db.prepare(`
-    INSERT INTO support_tickets (id, user_id, category, subject, description, status, admin_notes, created_at)
-    VALUES ('tkt-1', 'usr-patient-1', 'data_privacy', 'Verify ABHA masked linkage visibility', 'Wanted to confirm that my ABHA number stays masked on printed QR cards.', 'resolved', 'Confirmed: only masked last-4 digits are displayed on cards.', ?)
-  `).run(now);
-
-  db.prepare(`
-    INSERT INTO notifications (id, user_id, channel, title, message, is_read, created_at)
-    VALUES ('notif-1', 'usr-patient-1', 'in_app', 'New Verified Lab Report Available', 'MetroPath Diagnostics uploaded your Annual Preventive Cardiometabolic & Renal Panel (Nov 2026).', 0, ?)
-  `).run(now);
-
-  db.prepare(`
-    INSERT INTO integration_configurations (id, facility_type, facility_id, provider_name, webhook_url, fhir_endpoint, status, last_synced_at)
-    VALUES ('int-1', 'hospital', 'hosp-1', 'HL7 FHIR R4 Bridge (Sandbox)', 'https://hms-sandbox.citycare.example/webhooks/swasthya', 'https://fhir-sandbox.citycare.example/r4', 'active', ?)
-  `).run(now);
+  // Demo support request so the administrator view has an example.
+  db.prepare("INSERT INTO support_tickets (id, user_id, category, subject, description, status, created_at) VALUES ('tkt-1', 'usr-patient-1', 'help', 'How do I stop sharing early?', 'I created a QR session for a clinic visit and want to end it before it expires.', 'open', ?)").run(now);
 }

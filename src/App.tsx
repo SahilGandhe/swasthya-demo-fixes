@@ -7,20 +7,16 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { PatientDashboard } from './pages/PatientDashboard';
 import { VaultPage } from './pages/VaultPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { HealthCardPage } from './pages/HealthCardPage';
+import { SupportPage } from './pages/SupportPage';
 import { SharingPage } from './pages/SharingPage';
 import { AccessViewerPage } from './pages/AccessViewerPage';
-import { DoctorDashboard } from './pages/DoctorDashboard';
-import { HospitalDashboard } from './pages/HospitalDashboard';
-import { LabDashboard } from './pages/LabDashboard';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
-import { SharedViewerPage } from './pages/SharedViewerPage';
 import { AccountSecurityPage } from './pages/AccountSecurityPage';
 
 const ROLE_HOME: Record<UserRole, string> = {
   patient: '/patient',
-  doctor: '/doctor',
-  hospital_admin: '/hospital',
-  lab_admin: '/lab',
   super_admin: '/super-admin',
 };
 
@@ -59,7 +55,6 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/shared" element={<SharedViewerPage />} />
         <Route path="/health-access/:token" element={<AccessViewerPage />} />
 
         <Route
@@ -103,28 +98,27 @@ export default function App() {
             }
           />
 
-          {/* Clinical, Hospital, Lab & Super Admin Routes */}
           <Route
-            path="/doctor"
+            path="/profile"
             element={
-              <ProtectedRoute allowedRoles={['doctor']}>
-                <DoctorDashboard />
+              <ProtectedRoute allowedRoles={['patient']}>
+                <ProfilePage />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/hospital"
+            path="/health-card"
             element={
-              <ProtectedRoute allowedRoles={['hospital_admin']}>
-                <HospitalDashboard />
+              <ProtectedRoute allowedRoles={['patient']}>
+                <HealthCardPage />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/lab"
+            path="/support"
             element={
-              <ProtectedRoute allowedRoles={['lab_admin']}>
-                <LabDashboard />
+              <ProtectedRoute allowedRoles={['patient']}>
+                <SupportPage />
               </ProtectedRoute>
             }
           />

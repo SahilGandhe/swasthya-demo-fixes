@@ -19,9 +19,6 @@ import { FinalCta } from './landing/FinalCta';
 
 const ROLE_HOME: Record<UserRole, string> = {
   patient: '/patient',
-  doctor: '/doctor',
-  hospital_admin: '/hospital',
-  lab_admin: '/lab',
   super_admin: '/super-admin',
 };
 
@@ -31,8 +28,6 @@ const DEMO_ROLES: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { role: 'patient', label: 'Patient', icon: User },
-  { role: 'doctor', label: 'Doctor', icon: Stethoscope },
-  { role: 'hospital_admin', label: 'Hospital Staff', icon: Building2 },
 ];
 
 export const LandingPage: React.FC = () => {

@@ -76,8 +76,7 @@ router.post('/', requireAuth, rateLimit(30, 60_000), async (req: AuthedRequest, 
 
   if (!db.prepare('SELECT id FROM patients WHERE id = ?').get(patientId)) return res.status(404).json({ error: 'Patient not found.' });
   const access = verifyPatientAccess(req.user!, patientId);
-  const facilityUploader = req.user!.role === 'hospital_admin' || req.user!.role === 'lab_admin';
-  if (!access.authorized && !facilityUploader) return res.status(403).json({ error: access.reason || 'Not authorized to upload records for this patient.' });
+  if (!access.authorized) return res.status(403).json({ error: access.reason || 'Not authorized to upload records for this patient.' });
 
   const active = db.prepare("SELECT COUNT(*) AS n FROM upload_sessions WHERE user_id = ? AND status IN ('uploading','processing')").get(req.user!.id) as { n: number };
   if (active.n >= MAX_ACTIVE) return res.status(429).json({ error: `Too many uploads in progress (limit ${MAX_ACTIVE}). Finish or cancel one first.` });

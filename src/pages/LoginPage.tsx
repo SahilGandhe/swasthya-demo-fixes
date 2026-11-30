@@ -28,9 +28,6 @@ const registerSchema = z.object({
 
 const ROLE_HOME: Record<UserRole, string> = {
   patient: '/patient',
-  doctor: '/doctor',
-  hospital_admin: '/hospital',
-  lab_admin: '/lab',
   super_admin: '/super-admin',
 };
 
@@ -144,23 +141,20 @@ export const LoginPage: React.FC = () => {
       <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         <section className="lg:col-span-6 space-y-6 pt-2">
           <p className="text-xs font-semibold text-[#087F8C] tracking-wide">
-            Cross-Hospital Interoperability · Consent-First Architecture
+            Your health information, shared only when you choose
           </p>
           <h1 className="text-3xl lg:text-4xl font-bold text-[#123047] tracking-tight text-balance leading-tight">
             One Health Record. Everywhere.
           </h1>
           <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-            SWASTHYA connects patients, physicians, hospitals, and diagnostic laboratories with verified longitudinal records, source-linked AI synthesis, and keypad-phone SMS accessibility.
-          </p>
+            Keep your records in one secure place, carry a digital Health ID, and share only what you choose with a QR code that expires.</p>
 
           <div className="border-t border-slate-200 pt-6 space-y-4">
-            <h2 className="text-sm font-semibold text-[#123047]">Instant Demo Workspace Access (Synthetic Patient Data)</h2>
+            <h2 className="text-sm font-semibold text-[#123047]">Try the demo (synthetic patient data)</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {[
                 { role: 'patient' as UserRole, key: 'patient', title: 'Patient Portal', sub: 'Aarav Sharma · SW-8K29-X7P4' },
-                { role: 'patient' as UserRole, key: 'patient-keypad', email: 'kamla.devi@demo.swasthya.in', title: 'Patient Portal (Keypad/SMS)', sub: 'Kamla Devi · SW-3P91-K2M8' },
-                { role: 'doctor' as UserRole, key: 'doctor', title: 'Doctor Clinical Desk', sub: 'Dr. Meera Nair, MD' },
-                { role: 'hospital_admin' as UserRole, key: 'hospital_admin', title: 'Hospital Admin', sub: 'City Care Multi-Specialty' },
+                { role: 'patient' as UserRole, key: 'patient-keypad', email: 'kamla.devi@demo.swasthya.in', title: 'Demo patient', sub: 'Kamla Devi · SW-3P91-K2M8' },
                 { role: 'lab_admin' as UserRole, key: 'lab_admin', title: 'Diagnostic Laboratory', sub: 'MetroPath Reference Lab' },
               ].map((item) => (
                 <button
@@ -182,8 +176,7 @@ export const LoginPage: React.FC = () => {
           <div className="flex items-start gap-2.5 text-xs text-slate-500 pt-2">
             <ShieldCheck className="w-4 h-4 text-[#087F8C] shrink-0 mt-0.5" />
             <span>
-              Notice: Demo workspace records are synthetic test profiles designed for clinical interoperability evaluation.
-            </span>
+              Demo records are made-up test data.</span>
           </div>
         </section>
 

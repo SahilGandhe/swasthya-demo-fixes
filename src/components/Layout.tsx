@@ -1,57 +1,46 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import {
   Activity,
-  Building2,
   CreditCard,
   FileText,
-  FlaskConical,
-  GitCompare,
-  HeartHandshake,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
   Menu,
+  QrCode,
   ShieldCheck,
-  Sparkles,
-  Stethoscope,
+  UserRound,
   Users,
   X,
   CheckCircle2,
   AlertCircle,
   Info,
-  Globe,
-  QrCode,
+  KeyRound,
 } from 'lucide-react';
 import { useAuthStore, type UserRole } from '../store/useAuthStore';
-import { SUPPORTED_LANGUAGES, applyDocumentDirection } from '../i18n';
-import { apiFetch } from '../lib/api';
 import { BrandLogo } from './BrandLogo';
 
 interface NavItem {
   to: string;
-  labelKey: string;
+  label: string;
   icon: React.ComponentType<{ className?: string }>;
   roles: UserRole[];
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/patient', labelKey: 'nav.dashboard', icon: LayoutDashboard, roles: ['patient'] },
-  { to: '/vault', labelKey: 'nav.vault', icon: FileText, roles: ['patient'] },
-  { to: '/sharing', labelKey: 'nav.sharing', icon: ShieldCheck, roles: ['patient'] },
-
-  { to: '/account', labelKey: 'nav.account', icon: ShieldCheck, roles: ['patient', 'doctor', 'hospital_admin', 'lab_admin', 'super_admin'] },
-  { to: '/doctor', labelKey: 'nav.doctorDesk', icon: Stethoscope, roles: ['doctor'] },
-  { to: '/hospital', labelKey: 'nav.hospitalConsole', icon: Building2, roles: ['hospital_admin'] },
-  { to: '/lab', labelKey: 'nav.labPortal', icon: FlaskConical, roles: ['lab_admin'] },
-  { to: '/super-admin', labelKey: 'nav.superAdmin', icon: Activity, roles: ['super_admin'] },
-
+  { to: '/patient', label: 'Dashboard', icon: LayoutDashboard, roles: ['patient'] },
+  { to: '/vault', label: 'My Records', icon: FileText, roles: ['patient'] },
+  { to: '/sharing', label: 'QR Access', icon: QrCode, roles: ['patient'] },
+  { to: '/health-card', label: 'Health Card', icon: CreditCard, roles: ['patient'] },
+  { to: '/profile', label: 'Health Profile', icon: UserRound, roles: ['patient'] },
+  { to: '/support', label: 'Help & Support', icon: LifeBuoy, roles: ['patient'] },
+  { to: '/super-admin', label: 'Admin Panel', icon: Activity, roles: ['super_admin'] },
+  { to: '/account', label: 'Account Security', icon: KeyRound, roles: ['patient', 'super_admin'] },
 ];
 
 export const Layout: React.FC = () => {
-  const { t, i18n } = useTranslation();
-  const { user, activePatientLabel, ownHealthId, logout, setLanguage, toasts, dismissToast } = useAuthStore();
+  const { user, ownHealthId, logout, toasts, dismissToast } = useAuthStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -60,21 +49,7 @@ export const Layout: React.FC = () => {
 
   const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
   const currentNav = visibleNav.find((n) => location.pathname.startsWith(n.to));
-  const breadcrumbLabel = currentNav ? t(currentNav.labelKey) : t('nav.dashboard');
-
-  const handleLanguageChange = async (code: string) => {
-    await i18n.changeLanguage(code);
-    applyDocumentDirection(code);
-    setLanguage(code);
-    try {
-      await apiFetch('/api/auth/language', {
-        method: 'PATCH',
-        body: JSON.stringify({ language: code }),
-      });
-    } catch {
-      // Saved locally even if offline
-    }
-  };
+  const breadcrumbLabel = currentNav ? currentNav.label : 'Dashboard';
 
   const handleSignOut = () => {
     logout();
@@ -98,14 +73,9 @@ export const Layout: React.FC = () => {
         <div className="px-5 py-4 border-b border-white/10">
           <p className="text-xs font-semibold text-white truncate">{user.full_name}</p>
           <p className="text-[11px] text-slate-300 mt-0.5 capitalize">
-            {user.role.replace('_', ' ')}
+            {user.role === 'super_admin' ? 'Administrator' : 'Patient'}
             {ownHealthId ? ` · ${ownHealthId}` : ''}
           </p>
-          {user.role === 'patient' && activePatientLabel && activePatientLabel !== user.full_name && (
-            <p className="mt-2 text-[11px] font-medium text-teal-100 bg-[#087F8C]/40 border border-teal-400/30 rounded px-2 py-1 truncate">
-              Viewing: {activePatientLabel}
-            </p>
-          )}
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Primary Sidebar Navigation">
@@ -124,7 +94,7 @@ export const Layout: React.FC = () => {
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t(item.labelKey)}</span>
+                <span className="truncate">{item.label}</span>
               </NavLink>
             );
           })}
@@ -132,18 +102,11 @@ export const Layout: React.FC = () => {
 
         <div className="p-4 border-t border-white/10 space-y-1.5">
           <button
-            onClick={() => navigate('/services?tab=support')}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-          >
-            <LifeBuoy className="w-4 h-4 shrink-0 text-teal-300" />
-            <span>Help & Support Center</span>
-          </button>
-          <button
             onClick={handleSignOut}
             className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-red-200 hover:bg-red-500/15 rounded-lg transition-colors"
           >
             <LogOut className="w-4 h-4 shrink-0" />
-            <span>{t('common.signOut')}</span>
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
@@ -164,7 +127,7 @@ export const Layout: React.FC = () => {
               <BrandLogo variant="default" size="sm" />
             </div>
             <div className="hidden lg:flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 whitespace-nowrap">{t('brand')}</span>
+              <span className="text-slate-400 whitespace-nowrap">SWASTHYA</span>
               <span className="text-slate-300">/</span>
               <span className="font-semibold text-[#123047] truncate">{breadcrumbLabel}</span>
             </div>
@@ -173,11 +136,11 @@ export const Layout: React.FC = () => {
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             {user.role === 'patient' && (
               <button
-                onClick={() => navigate('/patient?qr=1')}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#087F8C] bg-[#E6F9F6] border border-[#BFE7EA] rounded-lg hover:bg-[#d5f4ef] whitespace-nowrap"
+                onClick={() => navigate('/health-card')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#087F8C] bg-[#E6F9F6] border border-[#BFE7EA] rounded-lg hover:bg-[#d5f4ef] whitespace-nowrap"
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>Health ID QR</span>
+                <span>Health Card</span>
               </button>
             )}
           </div>
@@ -215,7 +178,7 @@ export const Layout: React.FC = () => {
                     }
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span>{t(item.labelKey)}</span>
+                    <span>{item.label}</span>
                   </NavLink>
                 );
               })}
@@ -226,7 +189,7 @@ export const Layout: React.FC = () => {
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-red-200 bg-red-500/20 rounded-lg"
               >
                 <LogOut className="w-4 h-4" />
-                <span>{t('common.signOut')}</span>
+                <span>Sign out</span>
               </button>
             </div>
           </div>
@@ -241,8 +204,10 @@ export const Layout: React.FC = () => {
         >
           {[
             { to: '/patient', label: 'Home', icon: LayoutDashboard },
-            { to: '/vault', label: 'Reports', icon: FileText },
-            { to: '/sharing', label: 'Share', icon: ShieldCheck },
+            { to: '/vault', label: 'Records', icon: FileText },
+            { to: '/sharing', label: 'QR Access', icon: QrCode },
+            { to: '/health-card', label: 'Card', icon: CreditCard },
+            { to: '/profile', label: 'Profile', icon: UserRound },
           ].map((item) => {
             const Icon = item.icon;
             return (

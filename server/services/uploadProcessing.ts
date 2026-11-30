@@ -6,7 +6,6 @@ import { registerJob, TMP_UPLOAD_DIR, enqueue } from './jobs.ts';
 import { DocumentEncryptor, decryptFile, rewrapDek } from './documentCrypto.ts';
 import { StreamScanner } from './scanner.ts';
 import { detectFileType, imageDimensionsTooLarge, SERVABLE_MIME } from './fileTypes.ts';
-import { ocrImageBuffer } from './ocr.ts';
 import { auditEvent } from './auditChain.ts';
 import { keys } from './keyManagement.ts';
 
@@ -17,7 +16,6 @@ type Session = {
 };
 
 const MAX_TEXT_BYTES = 5 * 1024 * 1024;
-const MAX_OCR_BYTES = 20 * 1024 * 1024;
 
 export function sessionDir(id: string) { return path.join(TMP_UPLOAD_DIR, id); }
 export function removeSessionFiles(id: string) { fs.rmSync(sessionDir(id), { recursive: true, force: true }); }
@@ -79,16 +77,8 @@ async function processUpload(payload: Record<string, unknown>) {
     let extracted: string;
     if (detected!.mime === 'text/plain') {
       extracted = head.toString('utf8');
-    } else if (detected!.mime.startsWith('image/') && s.size_bytes <= MAX_OCR_BYTES) {
-      setStage('Reading text from image');
-      const chunks: Buffer[] = [];
-      for await (const c of decryptFile(docId, outPath, meta.wrapped_dek, meta.kek_id)) chunks.push(c);
-      const ocr = await ocrImageBuffer(Buffer.concat(chunks));
-      extracted = ocr
-        ? `[OCR auto-extracted from uploaded image - NOT human-verified; OCR can misread values, check against the original image]\n${ocr}`
-        : `[Image uploaded (${s.filename.slice(0, 120)}, ${s.size_bytes} bytes) but OCR found no readable text - content is NOT searchable]. Clinician notes: ${s.notes || 'None provided.'}`;
     } else {
-      extracted = `[Uploaded ${detected!.mime} file: ${s.filename.slice(0, 120)}, ${s.size_bytes} bytes. Text extraction is not available for this file type in this build - content is NOT searchable]. Clinician notes: ${s.notes || 'None provided.'}`;
+      extracted = `[Uploaded ${detected!.mime} file: ${s.filename.slice(0, 120)}, ${s.size_bytes} bytes. File stored securely. No text is read from this file]. Notes: ${s.notes || 'None provided.'}`;
     }
 
     const user = db.prepare('SELECT full_name, role FROM users WHERE id = ?').get(s.user_id) as { full_name: string; role: string };
@@ -105,9 +95,6 @@ async function processUpload(payload: Record<string, unknown>) {
       db.prepare(`INSERT INTO medical_records (id, document_id, patient_id, record_type, summary_headline, recorded_at, clinician_name, facility_name, provenance_status)
           VALUES (?,?,?,?,?,?,?,?,?)`)
         .run(`rec-${crypto.randomUUID()}`, docId, s.patient_id, s.category, s.title, s.document_date, user.full_name, s.facility_name, verification);
-      db.prepare(`INSERT INTO access_logs (id, patient_id, actor_user_id, actor_name, actor_role, facility_name, action, purpose, records_accessed_json, ip_address, created_at)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-        .run(`log-${crypto.randomUUID()}`, s.patient_id, s.user_id, user.full_name, user.role, s.facility_name, 'UPLOAD_RECORD', `Uploaded ${s.category}: ${s.title}`, JSON.stringify([docId]), '', nowIso);
       db.prepare("UPDATE upload_sessions SET status='ready', stage=NULL, document_id=?, error=NULL, updated_at=? WHERE id=?").run(docId, nowIso, s.id);
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }

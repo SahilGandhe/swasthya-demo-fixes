@@ -3,18 +3,16 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createServer as createViteServer } from 'vite';
-import { db, UPLOAD_ROOT, runMigrations, seedDatabaseIfEmpty, applySuperAdminPasswordFromEnv } from './server/db.ts';
+import { db, UPLOAD_ROOT, runMigrations, seedDatabaseIfEmpty } from './server/db.ts';
 import { runEnterpriseMigrations } from './server/migrations.ts';
 import { startWorker } from './server/services/jobs.ts';
 import { registerUploadJobs, encryptLegacyDocuments } from './server/services/uploadProcessing.ts';
 import uploadsRoutes from './server/routes/uploads.ts';
-import sharedRoutes from './server/routes/shared.ts';
 import authRoutes from './server/routes/auth.ts';
-import patientRoutes from './server/routes/patients.ts';
 import recordsRoutes from './server/routes/records.ts';
-import consentRoutes from './server/routes/consent.ts';
 import adminRoutes from './server/routes/admin.ts';
 import { patientRouter as sharingRoutes, accessRouter as accessRoutes } from './server/routes/sharing.ts';
+import meRoutes from './server/routes/me.ts';
 
 // A failed background task (for example a document-processing worker) must never take the whole
 // service down for every user: log a short, non-sensitive line and keep serving.
@@ -30,7 +28,6 @@ async function startServer() {
   runMigrations();
   runEnterpriseMigrations();
   seedDatabaseIfEmpty();
-  applySuperAdminPasswordFromEnv();
   registerUploadJobs();
   await encryptLegacyDocuments();
   startWorker();
@@ -112,14 +109,12 @@ async function startServer() {
 
   // Modular API Routers
   app.use('/api/auth', authRoutes);
-  app.use('/api/patients', patientRoutes);
   app.use('/api/records', recordsRoutes);
-  app.use('/api/consent', consentRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/uploads', uploadsRoutes);
-  app.use('/api/shared', sharedRoutes);
   app.use('/api/sharing', sharingRoutes);
   app.use('/api/access', accessRoutes);
+  app.use('/api/me', meRoutes);
 
   // Unknown API routes return JSON instead of falling through to the HTML app shell.
   app.use('/api', (_req, res) => {

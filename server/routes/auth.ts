@@ -81,8 +81,8 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   `).run(userId, emailVal, data.phone, passwordHash, data.full_name, data.preferred_language, now);
 
   db.prepare(`
-    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, abha_linked, jurisdiction, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
+    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, jurisdiction, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(patientId, userId, data.date_of_birth, data.gender, data.blood_group, data.has_smartphone ? 1 : 0, data.jurisdiction, now);
 
   db.prepare(`
@@ -192,20 +192,15 @@ router.post('/login', rateLimit(30, 60_000), async (req, res) => {
 });
 
 // Passwordless demo sign-in for synthetic demo profiles.
-// Privileged roles (super_admin) are NOT demo-loginable by default: a public demo
-// deployment must not hand out platform-wide access without credentials. Override
-// the allowed role list with DEMO_LOGIN_ROLES='patient,doctor,...' if a closed,
-// time-boxed demo environment genuinely needs more.
-const DEMO_LOGIN_ROLES = (process.env.DEMO_LOGIN_ROLES || 'patient,doctor,hospital_admin,lab_admin')
-  .split(',')
-  .map((r) => r.trim())
-  .filter(Boolean);
+// Patient accounts only. The administrator account can never be signed into without credentials.
+// Set DEMO_LOGIN=off to disable it entirely (recommended for production).
+const DEMO_LOGIN_ROLES = process.env.DEMO_LOGIN === 'off' ? [] : ['patient'];
 
 router.post('/demo-login', rateLimit(60, 60_000), (req, res) => {
   const role = String(req.body?.role || 'patient') as UserRole;
   if (!DEMO_LOGIN_ROLES.includes(role)) {
     return res.status(403).json({
-      error: `Demo sign-in is not available for the '${role}' role on this deployment. Sign in with real credentials, or set DEMO_LOGIN_ROLES in a closed demo environment.`,
+      error: `Demo sign-in is not available for the '${role}' role on this deployment. Sign in with your email and password.`,
     });
   }
   // Optional email picks a specific synthetic demo profile (e.g. the keypad-phone
@@ -268,46 +263,7 @@ router.get('/me', requireAuth, (req: AuthedRequest, res) => {
     )
     .get(user.id);
 
-  const doctor = db
-    .prepare(
-      `SELECT d.*, h.name as hospital_name FROM doctors d
-       LEFT JOIN hospitals h ON h.id = d.hospital_id
-       WHERE d.user_id = ?`
-    )
-    .get(user.id);
-
-  const staff = db
-    .prepare(
-      `SELECT s.*, h.name as hospital_name FROM hospital_staff s
-       JOIN hospitals h ON h.id = s.hospital_id
-       WHERE s.user_id = ?`
-    )
-    .get(user.id);
-
-  res.json({ user, patient: patient || null, doctor: doctor || null, staff: staff || null });
-});
-
-router.patch('/language', requireAuth, (req: AuthedRequest, res) => {
-  const lang = z.string().min(2).max(10).safeParse(req.body?.language);
-  if (!lang.success) {
-    return res.status(400).json({ error: 'Invalid language code.' });
-  }
-  db.prepare('UPDATE users SET preferred_language = ? WHERE id = ?').run(lang.data, req.user!.id);
-  res.json({ preferred_language: lang.data });
-});
-
-router.post('/abha-link', requireAuth, (req: AuthedRequest, res) => {
-  const abhaInput = String(req.body?.abha_number || '').replace(/\s+/g, '');
-  if (!/^\d{14}$|^\d{2}-\d{4}-\d{4}-\d{4}$/.test(abhaInput)) {
-    return res.status(400).json({ error: 'Enter a valid 14-digit ABHA number (e.g. 91-1234-5678-9012).' });
-  }
-  const clean = abhaInput.replace(/-/g, '');
-  const masked = `${clean.slice(0, 2)}-${clean.slice(2, 6)}-XXXX-${clean.slice(10, 14)}`;
-  db.prepare('UPDATE patients SET abha_linked = 1, abha_number_masked = ? WHERE user_id = ?').run(
-    masked,
-    req.user!.id
-  );
-  res.json({ abha_linked: true, abha_number_masked: masked });
+  res.json({ user, patient: patient || null });
 });
 
 function cutoffNow() { return new Date(Date.now() - 1000 + 1000).toISOString(); }
@@ -338,8 +294,8 @@ router.post('/change-password', requireAuth, rateLimit(10, 60_000), async (req: 
 
 router.get('/security', requireAuth, (req: AuthedRequest, res) => {
   const u = db.prepare('SELECT totp_enabled, password_changed_at FROM users WHERE id = ?').get(req.user!.id) as any;
-  const p = db.prepare('SELECT ai_consent_at FROM patients WHERE user_id = ?').get(req.user!.id) as any;
-  res.json({ mfa_enabled: !!u.totp_enabled, password_changed_at: u.password_changed_at, ai_consent_at: p?.ai_consent_at ?? null, is_patient: !!p });
+  const p = db.prepare('SELECT id FROM patients WHERE user_id = ?').get(req.user!.id) as any;
+  res.json({ mfa_enabled: !!u.totp_enabled, password_changed_at: u.password_changed_at, is_patient: !!p });
 });
 
 router.post('/mfa/setup', requireAuth, rateLimit(10, 60_000), (req: AuthedRequest, res) => {
@@ -368,20 +324,6 @@ router.post('/mfa/disable', requireAuth, rateLimit(10, 60_000), async (req: Auth
   db.prepare('UPDATE users SET totp_enabled = 0, totp_secret_wrapped = NULL WHERE id = ?').run(req.user!.id);
   appendAudit({ actor: req.user!.id, action: 'auth.mfa_disabled', target: req.user!.id });
   res.json({ mfa_enabled: false });
-});
-
-router.post('/ai-consent', requireAuth, (req: AuthedRequest, res) => {
-  const p = db.prepare('SELECT id FROM patients WHERE user_id = ?').get(req.user!.id) as any;
-  if (!p) return res.status(403).json({ error: 'Only patients can manage AI consent.' });
-  if (req.body?.granted === false) {
-    db.prepare('UPDATE patients SET ai_consent_at = NULL, ai_consent_by = NULL WHERE id = ?').run(p.id);
-    appendAudit({ actor: req.user!.id, action: 'ai.consent_withdrawn', target: p.id });
-    return res.json({ ai_consent_at: null });
-  }
-  const now = new Date().toISOString();
-  db.prepare('UPDATE patients SET ai_consent_at = ?, ai_consent_by = ? WHERE id = ?').run(now, req.user!.id, p.id);
-  appendAudit({ actor: req.user!.id, action: 'ai.consent_granted', target: p.id });
-  res.json({ ai_consent_at: now });
 });
 
 export default router;

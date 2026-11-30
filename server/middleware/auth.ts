@@ -44,7 +44,7 @@ function resolveJwtSecret(): string {
 
 const JWT_SECRET = resolveJwtSecret();
 
-export type UserRole = 'patient' | 'doctor' | 'hospital_admin' | 'lab_admin' | 'super_admin';
+export type UserRole = 'patient' | 'super_admin';
 
 export interface AuthUser {
   id: string;
@@ -329,124 +329,11 @@ export function verifyPatientAccess(
     };
   }
 
-  // 2. Authorized family/caregiver with active granular permission
-  if (actor.role === 'patient') {
-    const cg = db
-      .prepare(
-        `SELECT id, can_view_records FROM caregiver_permissions
-         WHERE patient_id = ? AND caregiver_user_id = ? AND status = 'active'`
-      )
-      .get(patientId, actor.id) as { id: string; can_view_records: number } | undefined;
-    if (cg && cg.can_view_records === 1) {
-      return {
-        authorized: true,
-        accessMode: 'caregiver',
-        allowedCategories: [...ALL_CATEGORIES],
-        allowedDocumentIds: [],
-      };
-    }
-  }
-
-  // 3. Doctor / Hospital Staff / Lab with active unexpired consent
-  const nowIso = new Date().toISOString();
-  const consent = db
-    .prepare(
-      `SELECT id, scope_categories_json, scope_document_ids_json, verification_method FROM consent_records
-       WHERE patient_id = ? AND grantee_user_id = ? AND status = 'active' AND expires_at > ?
-       ORDER BY granted_at DESC LIMIT 1`
-    )
-    .get(patientId, actor.id, nowIso) as
-    | { id: string; scope_categories_json: string; scope_document_ids_json: string | null; verification_method: string }
-    | undefined;
-
-  if (consent) {
-    const categories = JSON.parse(consent.scope_categories_json) as string[];
-    const documentIds = consent.scope_document_ids_json ? (JSON.parse(consent.scope_document_ids_json) as string[]) : [];
-    if (requiredCategory && !categories.includes(requiredCategory)) {
-      return {
-        authorized: false,
-        accessMode: 'denied',
-        allowedCategories: categories,
-        allowedDocumentIds: documentIds,
-        reason: `Active consent does not include category '${requiredCategory}'.`,
-      };
-    }
-    const isBreakGlass = consent.verification_method === 'emergency_break_glass';
-    return {
-      authorized: true,
-      accessMode: isBreakGlass ? 'emergency_break_glass' : 'active_consent',
-      allowedCategories: categories,
-      allowedDocumentIds: documentIds,
-      consentId: consent.id,
-    };
-  }
-
   return {
     authorized: false,
     accessMode: 'denied',
     allowedCategories: [],
     allowedDocumentIds: [],
-    reason: 'No active consent found for this patient. Request QR/OTP verification or documented emergency break-glass access.',
+    reason: 'You can only access your own records.',
   };
-}
-
-/**
- * Consent management (grant / revoke) is a stronger action than read access.
- * Only the patient themselves, or a caregiver explicitly holding
- * can_manage_consent, may change consent. A doctor's active consent is read
- * access only - it never authorizes re-granting, extending or revoking consent.
- */
-export function verifyConsentManager(actor: AuthUser, patientId: string): { authorized: boolean; reason?: string } {
-  const patient = db.prepare('SELECT id, user_id FROM patients WHERE id = ?').get(patientId) as
-    | { id: string; user_id: string }
-    | undefined;
-  if (!patient) return { authorized: false, reason: 'Patient not found.' };
-  if (actor.role === 'patient' && patient.user_id === actor.id) return { authorized: true };
-  if (actor.role === 'patient') {
-    const cg = db
-      .prepare(
-        `SELECT can_manage_consent FROM caregiver_permissions
-         WHERE patient_id = ? AND caregiver_user_id = ? AND status = 'active'`
-      )
-      .get(patientId, actor.id) as { can_manage_consent: number } | undefined;
-    if (cg && cg.can_manage_consent === 1) return { authorized: true };
-    return { authorized: false, reason: 'Caregiver permission does not include consent management.' };
-  }
-  return {
-    authorized: false,
-    reason: 'Only the patient or a caregiver with consent-management permission can change consent. Clinical read access does not include consent management.',
-  };
-}
-
-export function logPatientAccess(params: {
-  patientId: string;
-  actor: AuthUser;
-  facilityName: string;
-  action: string;
-  purpose: string;
-  recordsAccessed: string[];
-  isEmergencyBreakGlass?: boolean;
-  emergencyReason?: string;
-  ipAddress?: string;
-}) {
-  db.prepare(`
-    INSERT INTO access_logs (
-      id, patient_id, actor_user_id, actor_name, actor_role, facility_name,
-      action, purpose, records_accessed_json, is_emergency_break_glass, emergency_reason, ip_address, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    `log-${crypto.randomUUID()}`,
-    params.patientId,
-    params.actor.id,
-    params.actor.full_name,
-    params.actor.role,
-    params.facilityName,
-    params.action,
-    params.purpose,
-    JSON.stringify(params.recordsAccessed),
-    params.isEmergencyBreakGlass ? 1 : 0,
-    params.emergencyReason ?? null,
-    params.ipAddress ?? '127.0.0.1',
-    new Date().toISOString()
-  );
 }

@@ -173,7 +173,7 @@ const CreateDialog: React.FC<{ docs: Doc[]; onClose: () => void; onCreated: (c: 
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(null);
-    if (!label.trim()) return setErr('Give this link a name, for example "City hospital ER".');
+    if (!label.trim()) return setErr('Give this link a name, for example "Dr. Rao clinic visit".');
     if (scopes.size === 0) return setErr('Choose at least one thing to share.');
     if (scopes.has('documents') && docIds.size === 0) return setErr('Tick the documents to share, or untick "Selected documents".');
     if (pin && !/^\d{4,8}$/.test(pin)) return setErr('PIN must be 4 to 8 digits.');
@@ -197,7 +197,7 @@ const CreateDialog: React.FC<{ docs: Doc[]; onClose: () => void; onCreated: (c: 
         </div>
         <div className="space-y-3">
           <label className="block text-sm font-medium text-[#123047]">Name this link
-            <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="City hospital ER" className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="Dr. Rao clinic visit" className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </label>
           <label className="block text-sm font-medium text-[#123047]">Reason (optional)
             <input value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={200} placeholder="Emergency visit" className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />

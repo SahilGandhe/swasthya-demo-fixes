@@ -188,7 +188,7 @@ export const VaultPage: React.FC = () => {
               type="text"
               value={facility}
               onChange={(e) => setFacility(e.target.value)}
-              placeholder="Issuing Hospital or Laboratory Name"
+              placeholder="Issuing clinic or lab name"
               className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
             />
             <input
@@ -254,7 +254,7 @@ export const VaultPage: React.FC = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search titles, hospitals, test names, or medications…"
+              placeholder="Search titles, clinics, or tests…"
               className="w-full ps-9 pe-3 py-2 border border-slate-200 rounded-lg text-xs"
             />
           </div>

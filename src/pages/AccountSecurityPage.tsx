@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, KeyRound, Smartphone, LogOut, Sparkles } from 'lucide-react';
+import { ShieldCheck, KeyRound, Smartphone, LogOut } from 'lucide-react';
 import QRCode from 'qrcode';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 
-interface Sec { mfa_enabled: boolean; password_changed_at: string | null; ai_consent_at: string | null; is_patient: boolean }
+interface Sec { mfa_enabled: boolean; password_changed_at: string | null; is_patient: boolean }
 const card = 'bg-white border border-slate-200 rounded-xl p-5 space-y-3';
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm';
 const btn = 'px-4 py-2 bg-teal-700 text-white rounded-lg text-xs font-semibold hover:bg-teal-800 disabled:opacity-60';
@@ -30,7 +30,7 @@ export const AccountSecurityPage: React.FC = () => {
     <div className="space-y-5 w-full">
       <div>
         <h1 className="text-xl font-bold text-slate-900">Account security</h1>
-        <p className="text-xs text-slate-500 mt-0.5">Password, sign-in codes, devices and AI permission.</p>
+        <p className="text-xs text-slate-500 mt-0.5">Password, sign-in codes and devices.</p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
@@ -65,19 +65,6 @@ export const AccountSecurityPage: React.FC = () => {
           </>
         )}
       </section>
-
-      {sec.is_patient && (
-        <section className={card}>
-          <h2 className="text-sm font-semibold flex items-center gap-2"><Sparkles className="w-4 h-4 text-teal-700" />AI summaries</h2>
-          <p className="text-xs text-slate-600">When on, the text of your records is sent to an external AI model to write plain-language or clinician summaries. It is off until you allow it, and you can turn it off at any time. AI output is a reading aid, not medical advice.</p>
-          {sec.ai_consent_at ? (
-            <>
-              <p className="text-xs text-emerald-800">Allowed on {new Date(sec.ai_consent_at).toLocaleString()}.</p>
-              <button className="px-4 py-2 border border-slate-200 rounded-lg text-xs" onClick={() => run(() => post('/api/auth/ai-consent', { granted: false }), 'AI summaries turned off.')}>Withdraw permission</button>
-            </>
-          ) : <button className={btn} onClick={() => run(() => post('/api/auth/ai-consent', { granted: true }), 'AI summaries allowed.')}>I agree, allow AI summaries</button>}
-        </section>
-      )}
 
       <section className={card}>
         <h2 className="text-sm font-semibold flex items-center gap-2"><LogOut className="w-4 h-4 text-teal-700" />Devices</h2>

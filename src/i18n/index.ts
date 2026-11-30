@@ -28,8 +28,6 @@ const resources = {
         account: 'Account security',
         services: 'Services & Support',
         billing: 'Plans & Billing',
-        doctorDesk: 'Clinical Desk',
-        hospitalConsole: 'Hospital Admin',
         labPortal: 'Diagnostic Lab',
         superAdmin: 'Platform Admin',
       },
@@ -44,7 +42,7 @@ const resources = {
         verified: 'Verified',
         demoBadge: 'Synthetic Demo Record',
         noRecords: 'No medical records match your current filter.',
-        searchPlaceholder: 'Search reports, hospitals, labs, or medications…',
+        searchPlaceholder: 'Search your documents…',
         language: 'Language',
       },
       patient: {

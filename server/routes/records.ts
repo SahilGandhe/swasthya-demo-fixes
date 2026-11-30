@@ -331,7 +331,7 @@ router.get('/:docId/content', rateLimit(120, 60_000), (req, res) => {
 
 // Chronological Medical Timeline
 // Old vs New Medical Report Comparison (with unit & methodology safeguards!)
-// Smart Test Repetition Assistance (Module 8: NEVER blocks or cancels, prompts doctor to review)
+// Removed: test repetition assistant (see docs/REMOVED-MODULES.md)
 // ---------------------------------------------------------------------------
 // Lifecycle: soft delete now, cryptographic erasure after a grace period (see services/jobs.ts).
 // Only someone who may manage the patient's consent (the patient, or a caregiver with that

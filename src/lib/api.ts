@@ -20,7 +20,7 @@ export async function apiFetch<T = unknown>(
 
   if (res.status === 401) {
     useAuthStore.getState().logout();
-    throw new Error('Your clinical session expired. Please sign in again.');
+    throw new Error('Your session expired. Please sign in again.');
   }
 
   const data = await res.json().catch(() => ({}));

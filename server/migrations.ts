@@ -129,6 +129,16 @@ export function runEnterpriseMigrations() {
     CREATE INDEX IF NOT EXISTS idx_sharing_logs_patient ON sharing_access_logs(patient_id, accessed_at);
     CREATE INDEX IF NOT EXISTS idx_sharing_logs_session ON sharing_access_logs(sharing_session_id, accessed_at);
 
+    CREATE TABLE IF NOT EXISTS email_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('verify','reset')),
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS contact_messages (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,

@@ -91,6 +91,7 @@ export const LoginPage: React.FC = () => {
                   <input id="l-id" className={inputCls} autoComplete="username" value={login.identifier} onChange={(e) => setLogin({ ...login, identifier: e.target.value })} required /></div>
                 <div><label htmlFor="l-pw" className={labelCls}>Password</label>
                   <input id="l-pw" type="password" className={inputCls} autoComplete="current-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} required /></div>
+                <div className="text-right -mt-2"><Link to="/forgot-password" className="text-xs text-[#087F8C] hover:underline">Forgot password?</Link></div>
                 {needMfa && (
                   <div><label htmlFor="l-totp" className={labelCls}>Authenticator code</label>
                     <input id="l-totp" inputMode="numeric" className={inputCls} autoComplete="one-time-code" value={login.totp} onChange={(e) => setLogin({ ...login, totp: e.target.value })} maxLength={10} required /></div>

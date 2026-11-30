@@ -1,3 +1,4 @@
+import { VerifyBanner } from './VerifyBanner';
 import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -148,6 +149,7 @@ export const Layout: React.FC = () => {
 
         {/* Main Viewport */}
         <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-[1680px] w-full mx-auto">
+          <VerifyBanner />
           <Outlet />
         </main>
       </div>

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { sendEmailToken, consumeEmailToken, peekEmailToken } from '../services/email.ts';
 import { hashPassword, verifyPassword, needsRehash, passwordPolicyError } from '../services/passwords.ts';
 import { newSecret, wrapSecret, unwrapSecret, verifyTotp, otpauthUri, toBase32 } from '../services/totp.ts';
 import { auditEvent } from '../services/auditChain.ts';
@@ -80,7 +81,7 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   try {
   db.prepare(`
     INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at)
-    VALUES (?, ?, ?, ?, ?, 'patient', ?, 0, 1, 'active', ?)
+    VALUES (?, ?, ?, ?, ?, 'patient', ?, 0, 0, 'active', ?)
   `).run(userId, emailVal, phoneVal, passwordHash, data.full_name, data.preferred_language, now);
 
   db.prepare(`
@@ -100,6 +101,8 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
 
   db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
+
+  if (emailVal) await sendEmailToken(userId, emailVal, 'verify').catch((e) => console.warn('[email] verification send failed:', e instanceof Error ? e.message : e));
 
   const authUser = {
     id: userId,
@@ -269,10 +272,51 @@ router.get('/me', requireAuth, (req: AuthedRequest, res) => {
     )
     .get(user.id);
 
-  res.json({ user, patient: patient || null });
+  const v = db.prepare('SELECT is_verified FROM users WHERE id = ?').get(user.id) as { is_verified: number } | undefined;
+  res.json({ user: { ...user, email_verified: !!v?.is_verified }, patient: patient || null });
 });
 
 function cutoffNow() { return new Date(Date.now() - 1000 + 1000).toISOString(); }
+
+router.post('/verify-email', rateLimit(20, 60_000), (req, res) => {
+  const u = consumeEmailToken(String(req.body?.token || ''), 'verify');
+  if (!u) return res.status(400).json({ error: 'This verification link is invalid or has expired. Request a new one from your account.' });
+  db.prepare('UPDATE users SET is_verified = 1 WHERE id = ?').run(u);
+  appendAudit({ actor: u, action: 'auth.email_verified', target: u });
+  res.json({ ok: true });
+});
+
+router.post('/resend-verification', requireAuth, rateLimit(5, 10 * 60_000), async (req: AuthedRequest, res) => {
+  const row = db.prepare('SELECT email, is_verified FROM users WHERE id = ?').get(req.user!.id) as { email: string | null; is_verified: number };
+  if (row.is_verified) return res.json({ ok: true, already: true });
+  if (!row.email) return res.status(400).json({ error: 'No email address on this account.' });
+  await sendEmailToken(req.user!.id, row.email, 'verify');
+  res.json({ ok: true });
+});
+
+router.post('/forgot-password', rateLimit(5, 10 * 60_000), async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const row = email ? db.prepare("SELECT id, status FROM users WHERE email = ?").get(email) as { id: string; status: string } | undefined : undefined;
+  if (row && row.status === 'active') await sendEmailToken(row.id, email, 'reset').catch((e) => console.warn('[email] reset send failed:', e instanceof Error ? e.message : e));
+  // Same answer whether or not the account exists.
+  res.json({ ok: true, message: 'If that email has an account, a reset link is on its way.' });
+});
+
+router.post('/reset-password', rateLimit(10, 10 * 60_000), async (req, res) => {
+  const password = String(req.body?.password || '');
+  const token = String(req.body?.token || '');
+  const peek = peekEmailToken(token, 'reset');
+  if (!peek) return res.status(400).json({ error: 'This reset link is invalid or has expired. Request a new one.' });
+  const u = db.prepare('SELECT email, phone, full_name FROM users WHERE id = ?').get(peek) as { email: string | null; phone: string | null; full_name: string };
+  const policy = passwordPolicyError(password, u.full_name, u.email, u.phone);
+  if (policy) return res.status(400).json({ error: policy });
+  const userId = consumeEmailToken(token, 'reset');
+  if (!userId) return res.status(400).json({ error: 'This reset link is invalid or has expired. Request a new one.' });
+  const now = new Date().toISOString();
+  db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ?, sessions_valid_after = ?, is_verified = 1 WHERE id = ?').run(await hashPassword(password), now, now, userId);
+  appendAudit({ actor: userId, action: 'auth.password_reset', target: userId });
+  res.json({ ok: true });
+});
 
 router.post('/logout-all', requireAuth, (req: AuthedRequest, res) => {
   db.prepare('UPDATE users SET sessions_valid_after = ? WHERE id = ?').run(cutoffNow(), req.user!.id);

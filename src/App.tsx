@@ -1,3 +1,4 @@
+import { VerifyEmailPage, ForgotPasswordPage, ResetPasswordPage } from './pages/EmailPages';
 import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuthStore, type UserRole } from './store/useAuthStore';
@@ -66,6 +67,9 @@ export default function App() {
           <Route path="/terms" element={<Pub.TermsPage />} />
         </Route>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/health-access/:token" element={<AccessViewerPage />} />
 
         <Route

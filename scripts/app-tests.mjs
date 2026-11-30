@@ -89,5 +89,28 @@ check('Admin sees support requests and contact messages', sup?.tickets?.length >
 const sys = (await api('/api/admin/system', { token: A })).data;
 check('System health reports audit chain intact', sys?.audit_chain?.ok === true);
 
+
+// Email verification and password reset (links are read from the dev server log; set SERVER_LOG to enable)
+if (process.env.SERVER_LOG) {
+  const fs = await import('node:fs');
+  const links = (kind) => [...fs.readFileSync(process.env.SERVER_LOG, 'utf8').matchAll(new RegExp(`Link: \\S+/${kind}\\?token=(\\S+)`, 'g'))].map((m) => m[1]);
+  const vTok = links('verify-email').pop();
+  check('Registration writes a verification link', !!vTok);
+  check('Bad verification token is rejected', (await api('/api/auth/verify-email', { method: 'POST', json: { token: 'nope' } })).status === 400);
+  check('Verification link works', (await api('/api/auth/verify-email', { method: 'POST', json: { token: vTok } })).status === 200);
+  check('Verification link works only once', (await api('/api/auth/verify-email', { method: 'POST', json: { token: vTok } })).status === 400);
+  const fp1 = await api('/api/auth/forgot-password', { method: 'POST', json: { email } });
+  const fp2 = await api('/api/auth/forgot-password', { method: 'POST', json: { email: 'nobody@nowhere.test' } });
+  check('Forgot-password answers the same for unknown emails', fp1.status === 200 && fp2.status === 200 && fp1.data.message === fp2.data.message);
+  const rTok = links('reset-password').pop();
+  check('Reset link is written', !!rTok);
+  check('Weak reset password is rejected', (await api('/api/auth/reset-password', { method: 'POST', json: { token: rTok, password: 'password123' } })).status === 400);
+  const newPw = 'Fresh-Pass-98765!';
+  check('Reset works', (await api('/api/auth/reset-password', { method: 'POST', json: { token: rTok, password: newPw } })).status === 200);
+  check('Reset link works only once', (await api('/api/auth/reset-password', { method: 'POST', json: { token: rTok, password: newPw } })).status === 400);
+  check('Old password no longer works', (await loginRaw(email, reg.password)).status !== 200);
+  check('New password works', (await loginRaw(email, newPw)).status === 200);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

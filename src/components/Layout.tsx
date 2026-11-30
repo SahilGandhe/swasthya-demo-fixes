@@ -39,9 +39,6 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/patient', labelKey: 'nav.dashboard', icon: LayoutDashboard, roles: ['patient'] },
   { to: '/vault', labelKey: 'nav.vault', icon: FileText, roles: ['patient'] },
-  { to: '/compare', labelKey: 'nav.compare', icon: GitCompare, roles: ['patient'] },
-  { to: '/companion', labelKey: 'nav.companion', icon: Sparkles, roles: ['patient'] },
-  { to: '/family', labelKey: 'nav.family', icon: Users, roles: ['patient'] },
   { to: '/consent', labelKey: 'nav.consent', icon: ShieldCheck, roles: ['patient'] },
 
   { to: '/account', labelKey: 'nav.account', icon: ShieldCheck, roles: ['patient', 'doctor', 'hospital_admin', 'lab_admin', 'super_admin'] },
@@ -50,8 +47,6 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/lab', labelKey: 'nav.labPortal', icon: FlaskConical, roles: ['lab_admin'] },
   { to: '/super-admin', labelKey: 'nav.superAdmin', icon: Activity, roles: ['super_admin'] },
 
-  { to: '/services', labelKey: 'nav.services', icon: HeartHandshake, roles: ['patient', 'doctor', 'hospital_admin', 'lab_admin', 'super_admin'] },
-  { to: '/billing', labelKey: 'nav.billing', icon: CreditCard, roles: ['patient', 'doctor', 'hospital_admin', 'lab_admin', 'super_admin'] },
 ];
 
 export const Layout: React.FC = () => {
@@ -262,8 +257,6 @@ export const Layout: React.FC = () => {
           {[
             { to: '/patient', label: 'Home', icon: LayoutDashboard },
             { to: '/vault', label: 'Reports', icon: FileText },
-            { to: '/companion', label: 'AI Help', icon: Sparkles },
-            { to: '/services', label: 'Services', icon: HeartHandshake },
             { to: '/consent', label: 'Access', icon: ShieldCheck },
           ].map((item) => {
             const Icon = item.icon;

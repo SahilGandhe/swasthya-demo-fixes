@@ -7,18 +7,13 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { PatientDashboard } from './pages/PatientDashboard';
 import { VaultPage } from './pages/VaultPage';
-import { ComparisonPage } from './pages/ComparisonPage';
-import { AiCompanionPage } from './pages/AiCompanionPage';
-import { FamilyVaultPage } from './pages/FamilyVaultPage';
 import { ConsentSecurityPage } from './pages/ConsentSecurityPage';
 import { DoctorDashboard } from './pages/DoctorDashboard';
 import { HospitalDashboard } from './pages/HospitalDashboard';
 import { LabDashboard } from './pages/LabDashboard';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
-import { ServicesSupportPage } from './pages/ServicesSupportPage';
 import { SharedViewerPage } from './pages/SharedViewerPage';
 import { AccountSecurityPage } from './pages/AccountSecurityPage';
-import { BillingPage } from './pages/BillingPage';
 
 const ROLE_HOME: Record<UserRole, string> = {
   patient: '/patient',
@@ -90,30 +85,6 @@ export default function App() {
             }
           />
           <Route
-            path="/compare"
-            element={
-              <ProtectedRoute allowedRoles={['patient']}>
-                <ComparisonPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/companion"
-            element={
-              <ProtectedRoute allowedRoles={['patient']}>
-                <AiCompanionPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/family"
-            element={
-              <ProtectedRoute allowedRoles={['patient']}>
-                <FamilyVaultPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/account"
             element={
               <ProtectedRoute>
@@ -165,8 +136,6 @@ export default function App() {
           />
 
           {/* Shared Services, Support & Billing Routes */}
-          <Route path="/services" element={<ServicesSupportPage />} />
-          <Route path="/billing" element={<BillingPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

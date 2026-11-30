@@ -13,9 +13,6 @@ import authRoutes from './server/routes/auth.ts';
 import patientRoutes from './server/routes/patients.ts';
 import recordsRoutes from './server/routes/records.ts';
 import consentRoutes from './server/routes/consent.ts';
-import aiRoutes from './server/routes/ai.ts';
-import servicesRoutes from './server/routes/services.ts';
-import billingRoutes from './server/routes/billing.ts';
 import adminRoutes from './server/routes/admin.ts';
 
 // A failed background task (for example a document-processing worker) must never take the whole
@@ -117,9 +114,6 @@ async function startServer() {
   app.use('/api/patients', patientRoutes);
   app.use('/api/records', recordsRoutes);
   app.use('/api/consent', consentRoutes);
-  app.use('/api/ai', aiRoutes);
-  app.use('/api/services', servicesRoutes);
-  app.use('/api/billing', billingRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/uploads', uploadsRoutes);
   app.use('/api/shared', sharedRoutes);

@@ -126,7 +126,7 @@ const LoginSchema = z.object({
 
 // Pre-computed hash used to spend the same bcrypt time when the account does not exist,
 // so response time does not reveal which emails/phones are registered.
-const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
+const DUMMY_HASH_P = hashPassword('not-a-real-password');
 
 router.post('/login', rateLimit(30, 60_000), async (req, res) => {
   const parsed = LoginSchema.safeParse(req.body);
@@ -158,7 +158,7 @@ router.post('/login', rateLimit(30, 60_000), async (req, res) => {
       }
     | undefined;
 
-  const passwordOk = await verifyPassword(password, userRow ? userRow.password_hash : DUMMY_HASH);
+  const passwordOk = await verifyPassword(password, userRow ? userRow.password_hash : await DUMMY_HASH_P);
   if (!userRow || !passwordOk) {
     recordLoginFailure(req.ip, identifier);
     return res.status(401).json({ error: 'Invalid credentials.' });

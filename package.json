@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
+    "@node-rs/argon2": "^2.2.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",

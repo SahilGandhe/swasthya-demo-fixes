@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Copy, Download, History, Loader2, Lock, QrCode, ShieldCheck, ShieldOff, X } from 'lucide-react';
+import { Copy, Download, Loader2, Printer, Lock, QrCode, ShieldCheck, ShieldOff, X } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
 type Scope = 'identity' | 'emergency_contact' | 'blood_group' | 'allergies' | 'conditions' | 'medications' | 'documents';
@@ -243,7 +243,7 @@ const CreateDialog: React.FC<{ docs: Doc[]; onClose: () => void; onCreated: (c: 
           <span>I agree to share the information above with anyone who opens this link until it expires or I revoke it. This information is entered by me and is not verified.</span>
         </label>
         {err && <div role="alert" className="border border-rose-200 bg-rose-50 text-rose-800 text-sm rounded-lg p-3">{err}</div>}
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 sticky bottom-0 bg-white border-t border-slate-100 -mx-5 -mb-5 px-5 py-3">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
           <button disabled={busy} className="px-4 py-2 bg-[#087F8C] text-white rounded-lg text-sm font-semibold hover:bg-[#06636D] disabled:opacity-60 inline-flex items-center gap-2">
             {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />} Create QR link
@@ -269,7 +269,7 @@ const CreatedDialog: React.FC<{ c: Created; onClose: () => void }> = ({ c, onClo
         <div className="flex flex-wrap justify-center gap-2">
           <button onClick={copy} className="inline-flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-[#123047]"><Copy className="w-4 h-4" aria-hidden /> {copied ? 'Copied' : 'Copy link'}</button>
           <a href={c.qr_data_url} download={`swasthya-qr-${c.label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`} className="inline-flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-[#123047]"><Download className="w-4 h-4" aria-hidden /> Download QR</a>
-          <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-[#123047]"><History className="w-4 h-4" aria-hidden /> Print</button>
+          <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-[#123047]"><Printer className="w-4 h-4" aria-hidden /> Print</button>
         </div>
         <button onClick={onClose} className="w-full px-4 py-2 bg-[#123047] text-white rounded-lg text-sm font-semibold">Done</button>
       </div>

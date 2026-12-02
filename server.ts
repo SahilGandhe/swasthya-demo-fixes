@@ -176,20 +176,25 @@ async function startServer() {
     });
   }
 
-  const port = Number(process.env.PORT) || 3000;
-  const server = app.listen(port, '0.0.0.0', () => {
-    console.log(`SWASTHYA server running on http://0.0.0.0:${port}`);
-  });
-  // Slow-client protection (slowloris) and graceful shutdown on platform restarts/deploys.
-  server.headersTimeout = 20_000;
-  server.requestTimeout = 120_000;
-  server.keepAliveTimeout = 65_000;
+  // Graceful shutdown on platform restarts/deploys: Railway sends SIGTERM before replacing the
+  // container; exiting 0 keeps the redeploy from being reported as a crash. Registered before
+  // listen so a signal during a slow boot also exits cleanly.
+  let server: ReturnType<typeof app.listen> | null = null;
   const shutdown = () => {
+    if (!server) return process.exit(0);
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 10_000).unref();
   };
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
+  const port = Number(process.env.PORT) || 3000;
+  server = app.listen(port, '0.0.0.0', () => {
+    console.log(`SWASTHYA server running on http://0.0.0.0:${port}`);
+  });
+  // Slow-client protection (slowloris).
+  server.headersTimeout = 20_000;
+  server.requestTimeout = 120_000;
+  server.keepAliveTimeout = 65_000;
 }
 
 startServer().catch((err) => {

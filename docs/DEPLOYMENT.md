@@ -12,3 +12,5 @@
 10. Demo data after a reset: the two synthetic patients are re-created automatically when the database is empty. Anything created by hand (for example a demo patient made for a video) is not.
 
 The demo can run on SQLite. Moving to Postgres is possible later but is not required.
+
+Redeploys are graceful: the container starts with `node --experimental-strip-types server.ts` (see railway.json) and exits 0 on SIGTERM/SIGINT.

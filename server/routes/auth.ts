@@ -5,6 +5,7 @@ import { sendEmailToken, consumeEmailToken, peekEmailToken } from '../services/e
 import { hashPassword, verifyPassword, needsRehash, passwordPolicyError } from '../services/passwords.ts';
 import { newSecret, wrapSecret, unwrapSecret, verifyTotp, otpauthUri, toBase32 } from '../services/totp.ts';
 import { auditEvent } from '../services/auditChain.ts';
+import { reportError } from '../services/alerts.ts';
 function appendAudit(e: { actor: string; action: string; target?: string; detail?: unknown }) {
   auditEvent({ actor: e.actor, action: e.action, subject: e.target, detail: e.detail ? JSON.stringify(e.detail) : undefined });
 }
@@ -172,7 +173,17 @@ router.post('/login', rateLimit(30, 60_000), async (req, res) => {
   }
   if (userRow.totp_enabled && userRow.totp_secret_wrapped) {
     if (!totp) return res.status(401).json({ error: 'Enter the 6-digit code from your authenticator app.', mfa_required: true });
-    const step = verifyTotp(unwrapSecret(userRow.totp_secret_wrapped, userRow.id), totp.trim(), userRow.totp_last_step);
+    let totpSecret: Buffer;
+    try {
+      totpSecret = unwrapSecret(userRow.totp_secret_wrapped, userRow.id);
+    } catch {
+      // The wrapped secret cannot be read with the configured keys (e.g. it predates SWASTHYA_KEKS
+      // and the legacy key is gone). Fail cleanly instead of hanging; an admin must re-enroll 2-step.
+      console.error('[auth] two-step secret unreadable for user', userRow.id);
+      reportError('two-step secret unreadable');
+      return res.status(500).json({ error: 'Two-step verification is temporarily unavailable for this account. Please contact the administrator to re-set it up.' });
+    }
+    const step = verifyTotp(totpSecret, totp.trim(), userRow.totp_last_step);
     if (step === null) {
       recordLoginFailure(req.ip, identifier);
       return res.status(401).json({ error: 'That code is wrong or already used.', mfa_required: true });

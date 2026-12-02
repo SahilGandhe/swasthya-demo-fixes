@@ -85,6 +85,19 @@ function load(): KeyProvider {
   if (raw) {
     const keys = parseKeyList(raw);
     const active = [...keys.keys()][0];
+    // Records written before SWASTHYA_KEKS existed were wrapped with the demo file key (data/.kek,
+    // id demo1). Keep that key decrypt-only so those records stay readable; new writes always use
+    // the active env key. Deleting data/.kek makes only the oldest records unreadable.
+    try {
+      const legacy = fs.readFileSync(path.join(DATA_DIR, '.kek'), 'utf8').trim();
+      if (legacy && !keys.has('demo1')) {
+        const buf = Buffer.from(legacy, 'base64');
+        if (buf.length === 32) {
+          keys.set('demo1', buf);
+          console.warn('[security] Loaded the legacy demo key from data/.kek as decrypt-only (id demo1) so older records stay readable. New data uses SWASTHYA_KEKS.');
+        }
+      }
+    } catch { /* no legacy key on disk */ }
     return new LocalKeyProvider('env', keys, active);
   }
   if (process.env.SWASTHYA_REQUIRE_KEKS === '1') {

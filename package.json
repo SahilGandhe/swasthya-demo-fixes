@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "test:email": "node scripts/email-provider-tests.mjs",
     "test:sharing": "node scripts/sharing-tests.mjs",
     "test:app": "node scripts/app-tests.mjs",
     "test": "node scripts/app-tests.mjs && node scripts/sharing-tests.mjs"

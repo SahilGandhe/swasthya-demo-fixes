@@ -1,3 +1,4 @@
+import { reportError } from './alerts.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -133,7 +134,7 @@ function backupDatabase() {
 }
 
 export function maintenance() {
-  try { backupDatabase(); } catch (e) { console.error('[backup] failed:', e instanceof Error ? e.message : 'error'); }
+  try { backupDatabase(); } catch (e) { { console.error('[backup] failed:', e instanceof Error ? e.message : 'error'); reportError('database backup failed'); } }
   const now = new Date().toISOString();
   const stale = db.prepare("SELECT id FROM upload_sessions WHERE status='uploading' AND expires_at < ?").all(now) as Array<{ id: string }>;
   for (const s of stale) {

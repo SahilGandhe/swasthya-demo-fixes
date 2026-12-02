@@ -7,6 +7,8 @@
 5. Set `DEMO_LOGIN=off` once real users exist, and `SEED_DEMO_DATA=off` so a fresh database starts without the two synthetic demo patients.
 6. For anything beyond the synthetic demo set `SWASTHYA_KEKS` from a secret store (`v1:` plus 43 letters or digits) and `SWASTHYA_REQUIRE_KEKS=1`, which makes the server refuse to start with the built-in demo key.
 7. Backups: the server writes a consistent copy of the database to `data/backups/` once a day and keeps the last 7 (`BACKUP_INTERVAL_HOURS` changes the interval). They sit on the same volume, so also copy them off the machine (see `scripts/backup-encrypted.mjs`). Uploaded files live in `data/uploads/` and are already encrypted.
-8. Demo data after a reset: the two synthetic patients are re-created automatically when the database is empty. Anything created by hand (for example a demo patient made for a video) is not.
+8. Email (verification and password reset): without a provider no email is sent. Free option: Brevo, 300 emails a day, no domain needed, only one verified sender address. Set `BREVO_API_KEY` and `EMAIL_FROM="SWASTHYA <your-verified-address>"` and `APP_URL` to the live address. Resend also works (`RESEND_API_KEY`) but needs your own domain to mail other people. The admin System tab shows which one is active.
+9. Monitoring (free): point an uptime checker (for example UptimeRobot, free plan, 5-minute checks) at `/api/health/ready`; it answers `{"ready":true}` only when the database and storage work. For error alerts set `ERROR_WEBHOOK_URL` to a free webhook (Discord, Slack or ntfy.sh). Alerts contain only the error type and time, at most one per kind every 5 minutes.
+10. Demo data after a reset: the two synthetic patients are re-created automatically when the database is empty. Anything created by hand (for example a demo patient made for a video) is not.
 
 The demo can run on SQLite. Moving to Postgres is possible later but is not required.

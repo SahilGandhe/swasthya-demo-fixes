@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { db, UPLOAD_ROOT } from '../db.ts';
 import { verifyAuditChain, auditEvent } from '../services/auditChain.ts';
 import { queueStats } from '../services/jobs.ts';
+import { alertsConfigured } from '../services/alerts.ts';
+import { emailProvider } from '../services/email.ts';
 import { keys } from '../services/keyManagement.ts';
 import { requireAuth, requireRole, type AuthedRequest } from '../middleware/auth.ts';
 
@@ -124,6 +126,8 @@ router.get('/system', ...admin, (_req: AuthedRequest, res) => {
     job_queue: queueStats(),
     key_provider: { name: keys.name, production_grade: keys.production_grade },
     persistent_storage: persistentStorage(),
+    email_provider: emailProvider(),
+    error_alerts: alertsConfigured(),
     audit_chain: verifyAuditChain(),
     uptime_seconds: Math.round(process.uptime()),
   });

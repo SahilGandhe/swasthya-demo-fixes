@@ -121,6 +121,8 @@ export const SuperAdminDashboard: React.FC = () => {
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-1.5">
             <p>Audit chain: <b className={data.audit_chain?.ok ? 'text-emerald-700' : 'text-red-700'}>{data.audit_chain?.ok ? 'intact' : 'check failed'}</b></p>
             <p>Encryption keys: <b className={data.key_provider.production_grade ? 'text-emerald-700' : 'text-amber-700'}>{data.key_provider.production_grade ? 'from secret store' : 'demo key (not for real data)'}</b></p>
+            <p>Email sending: <b className={data.email_provider === 'none' ? 'text-amber-700' : 'text-emerald-700'}>{data.email_provider === 'none' ? 'not set up (verification and reset links are not sent)' : data.email_provider}</b></p>
+            <p>Error alerts: <b className={data.error_alerts ? 'text-emerald-700' : 'text-amber-700'}>{data.error_alerts ? 'on' : 'off (set ERROR_WEBHOOK_URL)'}</b></p>
             <p>Data storage: <b className={data.persistent_storage === false ? 'text-amber-700' : 'text-emerald-700'}>{data.persistent_storage === false ? 'not on a separate volume (resets on redeploy)' : data.persistent_storage ? 'separate volume' : 'unknown'}</b></p>
           </div>
         </div>)}

@@ -1,3 +1,4 @@
+import { reportError } from './alerts.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,6 +47,7 @@ async function tick() {
         db.prepare("UPDATE jobs SET status=?, last_error=?, run_after=?, updated_at=? WHERE id=?")
           .run(retry ? 'queued' : 'failed', msg, new Date(Date.now() + 15_000 * job.attempts).toISOString(), new Date().toISOString(), job.id);
         console.error('[jobs]', job.kind, 'failed:', msg);
+        if (!retry) reportError(`background job failed (${job.kind})`);
       }
     }
   } finally { running = false; }

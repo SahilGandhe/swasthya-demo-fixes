@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import compression from 'compression';
+import { reportError } from './server/services/alerts.ts';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createServer as createViteServer } from 'vite';
@@ -20,9 +21,11 @@ import meRoutes from './server/routes/me.ts';
 // service down for every user: log a short, non-sensitive line and keep serving.
 process.on('uncaughtException', (err) => {
   console.error('[fatal-guard] uncaught exception:', err instanceof Error ? err.name : 'unknown error');
+  reportError('uncaught exception', err instanceof Error ? err.name : 'unknown');
 });
 process.on('unhandledRejection', (reason) => {
   console.error('[fatal-guard] unhandled rejection:', reason instanceof Error ? reason.name : 'unknown reason');
+  reportError('unhandled rejection', reason instanceof Error ? reason.name : 'unknown');
 });
 
 async function startServer() {
@@ -141,6 +144,7 @@ async function startServer() {
       return res.status(status).json({ error: e.message });
     }
     console.error('[api-error]', e?.name || 'Error', e?.code || '');
+    reportError('server error on an API call', e?.name || 'Error', e?.code || '');
     res.status(500).json({ error: 'Unexpected server error. Please try again.' });
   });
 

@@ -9,17 +9,41 @@ function h(token: string) {
 }
 function appUrl() { return (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, ''); }
 
+/** Which free email service is configured: Brevo (300 mails/day free, a single verified sender is enough) or Resend. */
+export function emailProvider(): 'brevo' | 'resend' | 'none' {
+  if (process.env.BREVO_API_KEY) return 'brevo';
+  if (process.env.RESEND_API_KEY) return 'resend';
+  return 'none';
+}
+
+function parseFrom(from: string): { name: string; email: string } {
+  const m = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  return m ? { name: m[1].trim() || 'SWASTHYA', email: m[2].trim() } : { name: 'SWASTHYA', email: from.trim() };
+}
+
 async function deliver(to: string, subject: string, text: string, link: string) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    // Development fallback: no email provider configured, so the link goes to the server log only.
+  const provider = emailProvider();
+  const from = process.env.EMAIL_FROM || 'SWASTHYA <onboarding@resend.dev>';
+  if (provider === 'none') {
+    // No email service configured: the link goes to the server log only (development and demo).
     console.log(`[email:dev] To ${to} | ${subject}\n[email:dev] Link: ${link}`);
+    return;
+  }
+  if (provider === 'brevo') {
+    const res = await fetch(process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': process.env.BREVO_API_KEY!, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ sender: parseFrom(from), to: [{ email: to }], subject, textContent: text }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`Brevo responded ${res.status}`);
     return;
   }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'SWASTHYA <onboarding@resend.dev>', to: [to], subject, text }),
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], subject, text }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Resend responded ${res.status}`);
 }

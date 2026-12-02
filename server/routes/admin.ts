@@ -128,6 +128,7 @@ router.get('/system', ...admin, (_req: AuthedRequest, res) => {
     persistent_storage: persistentStorage(),
     email_provider: emailProvider(),
     error_alerts: alertsConfigured(),
+    uptime_ping: Boolean(process.env.UPTIME_PING_URL),
     audit_chain: verifyAuditChain(),
     uptime_seconds: Math.round(process.uptime()),
   });

@@ -133,7 +133,15 @@ function backupDatabase() {
   for (const f of [...files, `swasthya-${stamp}.db`].slice(0, -7)) fs.rmSync(path.join(dir, f), { force: true });
 }
 
+/** Optional liveness ping (e.g. healthchecks.io): a miss past period+grace triggers an email alert. */
+export function uptimePing() {
+  const ping = process.env.UPTIME_PING_URL;
+  if (!ping || !/^https:\/\/[\w.-]+(?::\d+)?\//.test(ping)) return;
+  fetch(ping, { method: 'POST', signal: AbortSignal.timeout(8000) }).catch(() => {});
+}
+
 export function maintenance() {
+  uptimePing();
   try { backupDatabase(); } catch (e) { { console.error('[backup] failed:', e instanceof Error ? e.message : 'error'); reportError('database backup failed'); } }
   const now = new Date().toISOString();
   const stale = db.prepare("SELECT id FROM upload_sessions WHERE status='uploading' AND expires_at < ?").all(now) as Array<{ id: string }>;

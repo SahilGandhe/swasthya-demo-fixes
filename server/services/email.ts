@@ -36,7 +36,11 @@ async function deliver(to: string, subject: string, text: string, link: string) 
       body: JSON.stringify({ sender: parseFrom(from), to: [{ email: to }], subject, textContent: text }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) throw new Error(`Brevo responded ${res.status}`);
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      console.warn(`[email] Brevo responded ${res.status}: ${body.slice(0, 300)}`);
+      throw new Error(`Brevo responded ${res.status}`);
+    }
     return;
   }
   const res = await fetch('https://api.resend.com/emails', {
@@ -45,7 +49,11 @@ async function deliver(to: string, subject: string, text: string, link: string) 
     body: JSON.stringify({ from, to: [to], subject, text }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`Resend responded ${res.status}`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    console.warn(`[email] Resend responded ${res.status}: ${body.slice(0, 300)}`);
+    throw new Error(`Resend responded ${res.status}`);
+  }
 }
 
 /** Creates a single-use token (stored hashed) and emails the link. Older unused tokens of the same kind are cancelled. */

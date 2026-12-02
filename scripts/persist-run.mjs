@@ -118,10 +118,16 @@ async function restore() {
   log(`restored ${n} files from snapshot taken ${ptr.ts}`);
 }
 
+const startedAt = Date.now();
 let lastHash = '';
 let busy = false;
 async function snapshot(reason) {
   if (!enabled || busy) return;
+  // Never overwrite a good snapshot with an empty or half-booted data dir (e.g. a crash during boot).
+  if (!fs.existsSync(path.join(DATA, 'swasthya.db')) || Date.now() - startedAt < 15_000) {
+    log(`snapshot skipped (${reason}): app not up long enough or no database yet`);
+    return;
+  }
   busy = true;
   try {
     const plain = pack();

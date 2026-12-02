@@ -34,22 +34,25 @@ interface AuthState {
   dismissToast: (id: string) => void;
 }
 
-const storedToken = typeof window !== 'undefined' ? localStorage.getItem('swasthya_token') : null;
 const storedUserRaw = typeof window !== 'undefined' ? localStorage.getItem('swasthya_user') : null;
 const storedUser: AuthUser | null = storedUserRaw ? JSON.parse(storedUserRaw) : null;
 
+// The real session lives in an httpOnly cookie that page scripts cannot read. Nothing secret is kept in
+// localStorage: only the profile shown in the header. `token` is just an in-memory "signed in" marker.
+localStorage.removeItem('swasthya_token');
+const SIGNED_IN_MARKER = 'cookie-session';
+
 export const useAuthStore = create<AuthState>((set) => ({
-  token: storedToken,
+  token: storedUser ? SIGNED_IN_MARKER : null,
   user: storedUser,
   ownPatientId: null,
   ownHealthId: null,
   activePatientId: null,
   activePatientLabel: null,
   toasts: [],
-  setAuth: (token, user) => {
-    localStorage.setItem('swasthya_token', token);
+  setAuth: (_token, user) => {
     localStorage.setItem('swasthya_user', JSON.stringify(user));
-    set({ token, user });
+    set({ token: SIGNED_IN_MARKER, user });
   },
   setPatientMeta: (patientId, healthId) =>
     set((state) => ({
@@ -69,7 +72,6 @@ export const useAuthStore = create<AuthState>((set) => ({
       return { user: updated };
     }),
   logout: () => {
-    localStorage.removeItem('swasthya_token');
     localStorage.removeItem('swasthya_user');
     // Ask the server to clear the httpOnly session cookie (page scripts cannot touch it).
     fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'swasthya-web' } }).catch(() => {});

@@ -51,8 +51,8 @@ export const HomePage: React.FC = () => (
           <Cta />
         </div>
         <div className="rounded-2xl bg-[#123047] p-6 text-white shadow-xl max-w-md w-full justify-self-center lg:justify-self-end">
-          <p className="text-xs text-slate-300">Digital Health Card (example)</p>
-          <p className="mt-6 text-xl font-bold">Sample Patient</p>
+          <p className="text-xs text-slate-300">Example card (not a real person)</p>
+          <p className="mt-6 text-xl font-bold">Example Name</p>
           <p className="mt-1 font-mono text-teal-300">SW-XXXX-XXXX</p>
           <div className="mt-6 flex items-end justify-between">
             <div className="text-xs text-slate-300"><p>QR sharing: active</p><p>Expires in 1 hour</p></div>

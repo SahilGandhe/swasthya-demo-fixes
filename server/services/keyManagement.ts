@@ -87,6 +87,10 @@ function load(): KeyProvider {
     const active = [...keys.keys()][0];
     return new LocalKeyProvider('env', keys, active);
   }
+  if (process.env.SWASTHYA_REQUIRE_KEKS === '1') {
+    // Production switch: refuse to start rather than quietly use a demo key.
+    throw new Error('SWASTHYA_REQUIRE_KEKS=1 but SWASTHYA_KEKS is not set. Set it from a secret store.');
+  }
   const file = path.join(DATA_DIR, '.kek');
   let b64 = '';
   try { b64 = fs.readFileSync(file, 'utf8').trim(); } catch { /* first boot */ }

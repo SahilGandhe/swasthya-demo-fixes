@@ -329,7 +329,7 @@ router.post('/change-password', requireAuth, rateLimit(10, 60_000), async (req: 
   const cur = String(req.body?.current_password || '');
   const next = String(req.body?.new_password || '');
   const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user!.id) as { password_hash: string };
-  if (!(await verifyPassword(cur, row.password_hash))) return res.status(401).json({ error: 'Current password is incorrect.' });
+  if (!(await verifyPassword(cur, row.password_hash))) return res.status(403).json({ error: 'Current password is incorrect.' });
   const policy = passwordPolicyError(next, req.user!.full_name, req.user!.email, req.user!.phone);
   if (policy) return res.status(400).json({ error: policy });
   if (next === cur) return res.status(400).json({ error: 'Choose a password different from the current one.' });
@@ -369,7 +369,7 @@ router.post('/mfa/enable', requireAuth, rateLimit(10, 60_000), (req: AuthedReque
 router.post('/mfa/disable', requireAuth, rateLimit(10, 60_000), async (req: AuthedRequest, res) => {
   const u = db.prepare('SELECT password_hash, totp_secret_wrapped, totp_enabled, totp_last_step FROM users WHERE id = ?').get(req.user!.id) as any;
   if (!u.totp_enabled) return res.status(400).json({ error: 'MFA is not on.' });
-  if (!(await verifyPassword(String(req.body?.password || ''), u.password_hash))) return res.status(401).json({ error: 'Password is incorrect.' });
+  if (!(await verifyPassword(String(req.body?.password || ''), u.password_hash))) return res.status(403).json({ error: 'Password is incorrect.' });
   if (verifyTotp(unwrapSecret(u.totp_secret_wrapped, req.user!.id), String(req.body?.code || '').trim(), u.totp_last_step) === null) return res.status(400).json({ error: 'That code is wrong.' });
   db.prepare('UPDATE users SET totp_enabled = 0, totp_secret_wrapped = NULL WHERE id = ?').run(req.user!.id);
   appendAudit({ actor: req.user!.id, action: 'auth.mfa_disabled', target: req.user!.id });

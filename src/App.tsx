@@ -17,6 +17,20 @@ import { AccessViewerPage } from './pages/AccessViewerPage';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
 import { AccountSecurityPage } from './pages/AccountSecurityPage';
 
+function NotFoundPage() {
+  useEffect(() => { document.title = 'Page not found | SWASTHYA'; }, []);
+  return (
+    <main className="min-h-screen flex items-center justify-center bg-[#F5FAFB] px-5">
+      <div className="max-w-md text-center">
+        <p className="text-sm font-semibold text-[#087F8C]">404</p>
+        <h1 className="mt-2 text-2xl font-bold text-[#123047]">This page does not exist</h1>
+        <p className="mt-2 text-sm text-slate-600">The link may be wrong or old. If someone gave you a QR link, ask them for a new one.</p>
+        <a href="/" className="mt-5 inline-block rounded-lg bg-[#087F8C] px-4 py-2 text-sm font-semibold text-white">Back to the home page</a>
+      </div>
+    </main>
+  );
+}
+
 const ROLE_HOME: Record<UserRole, string> = {
   patient: '/patient',
   super_admin: '/super-admin',
@@ -149,7 +163,7 @@ export default function App() {
           {/* Shared Services, Support & Billing Routes */}
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );

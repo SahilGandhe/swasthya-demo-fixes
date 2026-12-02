@@ -46,8 +46,9 @@ router.get('/users', ...admin, (req: AuthedRequest, res) => {
 router.patch('/users/:id/status', ...admin, (req: AuthedRequest, res) => {
   const parsed = z.object({ status: z.enum(['active', 'suspended']) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Status must be active or suspended.' });
-  const u = db.prepare("SELECT id FROM users WHERE id = ? AND role = 'patient'").get(req.params.id);
+  const u = db.prepare("SELECT id, status FROM users WHERE id = ? AND role = 'patient'").get(req.params.id) as { id: string; status: string } | undefined;
   if (!u) return res.status(404).json({ error: 'User not found.' });
+  if (u.status === 'deleted') return res.status(409).json({ error: 'This account was deleted by its owner and cannot be reactivated.' });
   db.prepare('UPDATE users SET status = ?, sessions_valid_after = ? WHERE id = ?').run(parsed.data.status, new Date().toISOString(), req.params.id);
   if (parsed.data.status === 'suspended') {
     db.prepare("UPDATE sharing_sessions SET revoked_at = ? WHERE revoked_at IS NULL AND patient_id IN (SELECT id FROM patients WHERE user_id = ?)").run(new Date().toISOString(), req.params.id);
@@ -107,6 +108,11 @@ router.patch('/support/:id', ...admin, (req: AuthedRequest, res) => {
   res.json({ updated: true });
 });
 
+// True when the data folder sits on its own mounted volume (so a redeploy keeps it).
+function persistentStorage(): boolean | null {
+  try { return fs.statSync(UPLOAD_ROOT).dev !== fs.statSync('/').dev; } catch { return null; }
+}
+
 router.get('/system', ...admin, (_req: AuthedRequest, res) => {
   const docs = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(file_size_bytes),0) AS bytes FROM medical_documents WHERE deleted_at IS NULL').get() as { n: number; bytes: number };
   let free: number | null = null;
@@ -117,6 +123,7 @@ router.get('/system', ...admin, (_req: AuthedRequest, res) => {
     disk_free_bytes: free,
     job_queue: queueStats(),
     key_provider: { name: keys.name, production_grade: keys.production_grade },
+    persistent_storage: persistentStorage(),
     audit_chain: verifyAuditChain(),
     uptime_seconds: Math.round(process.uptime()),
   });

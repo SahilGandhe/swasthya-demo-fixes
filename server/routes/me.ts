@@ -3,10 +3,13 @@
 // ---------------------------------------------------------------------------
 import { Router } from 'express';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
-import { db } from '../db.ts';
+import { db, UPLOAD_ROOT } from '../db.ts';
+import { verifyPassword } from '../services/passwords.ts';
 import { auditEvent } from '../services/auditChain.ts';
-import { requireAuth, requireRole, rateLimit, type AuthedRequest } from '../middleware/auth.ts';
+import { requireAuth, requireRole, rateLimit, endSession, type AuthedRequest } from '../middleware/auth.ts';
 
 const router = Router();
 router.use(requireAuth, requireRole('patient'));
@@ -154,14 +157,80 @@ router.get('/support', (req: AuthedRequest, res) => {
   res.json({ requests: rows });
 });
 
-router.post('/delete-request', rateLimit(5, 60_000), (req: AuthedRequest, res) => {
-  const open = db.prepare("SELECT id FROM support_tickets WHERE user_id = ? AND category = 'account_deletion' AND status IN ('open','in_progress')").get(req.user!.id);
-  if (open) return res.status(409).json({ error: 'You already have an account deletion request open.' });
-  const id = `tkt-${crypto.randomUUID()}`;
-  db.prepare('INSERT INTO support_tickets (id, user_id, category, subject, description, status, created_at) VALUES (?,?,?,?,?,?,?)')
-    .run(id, req.user!.id, 'account_deletion', 'Account deletion request', 'The user asked for their account and records to be deleted.', 'open', new Date().toISOString());
-  auditEvent({ actor: req.user!.id, action: 'ACCOUNT_DELETION_REQUESTED', subject: id, ip: req.ip });
-  res.status(201).json({ id });
+// ---------------------------------------------------------------------------
+// Your data: download everything the app holds about you, or delete the account yourself.
+// ---------------------------------------------------------------------------
+router.get('/export', rateLimit(10, 60_000), (req: AuthedRequest, res) => {
+  const profile = buildProfile(req.user!.id);
+  if (!profile) return res.status(404).json({ error: 'Patient profile not found.' });
+  const pid = profile.patient_id;
+  const documents = db.prepare(
+    'SELECT title, category, document_date, mime_type, file_size_bytes, sha256_hash, created_at FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL ORDER BY document_date DESC'
+  ).all(pid);
+  const sharing_sessions = db.prepare(
+    'SELECT label, purpose, scopes_json, expires_at, revoked_at, created_at, access_count, last_accessed_at FROM sharing_sessions WHERE patient_id = ? ORDER BY created_at DESC'
+  ).all(pid).map((r) => { const x = r as Record<string, unknown>; const { scopes_json, ...rest } = x; return { ...rest, shared_fields: parseList(scopes_json) }; });
+  const access_history = db.prepare(
+    'SELECT event_type, status, accessed_at FROM sharing_access_logs WHERE patient_id = ? ORDER BY accessed_at DESC LIMIT 5000'
+  ).all(pid);
+  const support_requests = db.prepare('SELECT category, subject, description, status, created_at FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC').all(req.user!.id);
+  auditEvent({ actor: req.user!.id, action: 'DATA_EXPORTED', subject: pid, ip: req.ip });
+  res.setHeader('Content-Disposition', 'attachment; filename="swasthya-my-data.json"');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json({
+    exported_at: new Date().toISOString(),
+    note: 'Your uploaded files are not inside this file. Download them one by one from My Records before deleting your account.',
+    profile, documents, sharing_sessions, access_history, support_requests,
+  });
+});
+
+// Self-service account deletion. Signing in again is required (password), then everything personal
+// is removed at once: files are erased (key destroyed and file removed), profile data is deleted,
+// all QR links stop working and the account can no longer sign in. Only the minimum (an anonymous
+// stub row plus the tamper-evident audit trail, which holds no medical content) stays.
+router.post('/delete-account', rateLimit(5, 10 * 60_000), async (req: AuthedRequest, res) => {
+  const password = String(req.body?.password || '');
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user!.id) as { password_hash: string } | undefined;
+  if (!row || !password || !(await verifyPassword(password, row.password_hash))) {
+    return res.status(403).json({ error: 'Password is incorrect.' });
+  }
+  const p = patientFor(req.user!.id);
+  const now = new Date().toISOString();
+  const files: string[] = [];
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (p) {
+      const docs = db.prepare('SELECT id, storage_path FROM medical_documents WHERE patient_id = ?').all(p.id) as Array<{ id: string; storage_path: string }>;
+      for (const d of docs) files.push(d.storage_path);
+      db.prepare("UPDATE medical_documents SET deleted_at = COALESCE(deleted_at, ?), wrapped_dek = NULL, raw_extracted_text = '[erased]', title = 'Deleted', facility_name = '' WHERE patient_id = ?").run(now, p.id);
+      for (const t of ['medical_records', 'clinical_observations', 'diagnoses', 'medications', 'sharing_consents']) {
+        db.prepare(`DELETE FROM ${t} WHERE patient_id = ?`).run(p.id);
+      }
+      db.prepare('UPDATE sharing_sessions SET revoked_at = COALESCE(revoked_at, ?), label = ?, purpose = ?, pin_hash = NULL WHERE patient_id = ?').run(now, 'Deleted', '', p.id);
+      db.prepare("UPDATE patient_profiles SET chronic_conditions_json = '[]', allergies_json = '[]', baseline_notes = '', updated_at = ? WHERE patient_id = ?").run(now, p.id);
+      db.prepare("UPDATE patients SET date_of_birth = '1900-01-01', gender = '', blood_group = 'Unknown', emergency_contact_name = NULL, emergency_contact_phone = NULL WHERE id = ?").run(p.id);
+      db.prepare("UPDATE patient_health_ids SET status = 'closed' WHERE patient_id = ?").run(p.id);
+    }
+    db.prepare('DELETE FROM email_tokens WHERE user_id = ?').run(req.user!.id);
+    db.prepare('DELETE FROM notifications WHERE user_id = ?').run(req.user!.id);
+    db.prepare("UPDATE support_tickets SET description = '[removed]', subject = 'Removed', status = CASE WHEN status IN ('open','in_progress') THEN 'closed' ELSE status END WHERE user_id = ?").run(req.user!.id);
+    db.prepare(
+      "UPDATE users SET status = 'deleted', email = NULL, phone = NULL, full_name = 'Deleted account', password_hash = ?, totp_enabled = 0, totp_secret_wrapped = NULL, sessions_valid_after = ? WHERE id = ?"
+    ).run(`$deleted$${crypto.randomUUID()}`, now, req.user!.id);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    console.error('[delete-account] failed:', e instanceof Error ? e.name : 'error');
+    return res.status(500).json({ error: 'Could not delete the account. Nothing was changed. Please try again.' });
+  }
+  const root = path.resolve(UPLOAD_ROOT) + path.sep;
+  for (const f of files) {
+    const abs = path.resolve(f);
+    if (abs.startsWith(root)) fs.rmSync(abs, { force: true });
+  }
+  auditEvent({ actor: req.user!.id, action: 'ACCOUNT_DELETED_BY_USER', subject: req.user!.id, ip: req.ip });
+  endSession(req, res);
+  res.json({ deleted: true });
 });
 
 export default router;

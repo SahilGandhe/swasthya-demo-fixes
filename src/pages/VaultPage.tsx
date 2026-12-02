@@ -150,7 +150,7 @@ export const VaultPage: React.FC = () => {
       {showUpload && (
         <form onSubmit={handleUpload} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Upload Medical Report / Prescription / DICOM Metadata</h2>
+            <h2 className="text-sm font-semibold text-slate-900">Upload a medical document</h2>
             <button type="button" onClick={() => setShowUpload(false)} className="text-slate-400 hover:text-slate-700">
               <X className="w-4 h-4" />
             </button>
@@ -226,7 +226,7 @@ export const VaultPage: React.FC = () => {
               </div>
             </div>
           )}
-          <p className="text-[11px] text-slate-500">PDF, PNG, JPG, TXT or DICOM, up to 2 GB. Files are checked, then stored encrypted. Large files upload in parts and can resume after a dropped connection.</p>
+          <p className="text-[11px] text-slate-500">PDF, PNG, JPG, TXT or DICOM files, up to 2 GB. Files are checked, then stored encrypted. Large files upload in parts and can resume after a dropped connection.</p>
           <div className="flex justify-end gap-2">
             <button
               type="submit"

@@ -245,6 +245,8 @@ function insertAdmin(email: string, password: string, now: string) {
 export function seedDatabaseIfEmpty() {
   const countRow = db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number };
   if (countRow.c > 0) return;
+  // SEED_DEMO_DATA=off: start empty (only the administrator from the environment). Use this for real data.
+  if (process.env.SEED_DEMO_DATA === 'off') { seedAdminFromEnv(new Date().toISOString()); return; }
 
   const now = new Date().toISOString();
   const demoPassHash = bcrypt.hashSync('Swasthya@2026', 10);

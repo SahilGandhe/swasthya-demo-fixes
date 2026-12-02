@@ -135,8 +135,17 @@ export const SharingPage: React.FC = () => {
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-600">No one has opened a link yet.</div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-slate-500 border-b border-slate-200"><th className="p-3 font-medium">When</th><th className="p-3 font-medium">Session</th><th className="p-3 font-medium">What happened</th><th className="p-3 font-medium">Result</th></tr></thead>
+          <ul className="sm:hidden divide-y divide-slate-100">
+            {history.map((e) => (
+              <li key={e.id} className="p-3 text-sm space-y-0.5">
+                <p className="font-medium text-slate-900">{e.session_label || 'Unknown link'}</p>
+                <p className="text-slate-700">{EVENT_LABEL[e.event_type] || e.event_type} · {STATUS_LABEL[e.status] || e.status}</p>
+                <p className="text-xs text-slate-500 tabular-nums">{fmt(e.accessed_at)}</p>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden sm:table w-full text-sm">
+            <thead><tr className="text-left text-xs text-slate-500 border-b border-slate-200"><th scope="col" className="p-3 font-medium">When</th><th scope="col" className="p-3 font-medium">Session</th><th scope="col" className="p-3 font-medium">What happened</th><th scope="col" className="p-3 font-medium">Result</th></tr></thead>
             <tbody>
               {history.map((e) => (
                 <tr key={e.id} className="border-b border-slate-100 last:border-0">

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { fmtDate } from '../lib/profile';
@@ -25,11 +26,6 @@ export const SupportPage: React.FC = () => {
       setF({ category: 'help', subject: '', description: '' }); pushToast('success', 'Request sent.'); await load();
     } catch (err) { pushToast('error', err instanceof Error ? err.message : 'Could not send.'); }
     finally { setBusy(false); }
-  };
-  const requestDeletion = async () => {
-    if (!window.confirm('Ask for your account and records to be deleted? An administrator will review the request.')) return;
-    try { await apiFetch('/api/me/delete-request', { method: 'POST' }); pushToast('success', 'Deletion request sent.'); await load(); }
-    catch (err) { pushToast('error', err instanceof Error ? err.message : 'Could not send.'); }
   };
 
   return (
@@ -67,10 +63,10 @@ export const SupportPage: React.FC = () => {
         )}
       </section>
 
-      <section className="rounded-xl border border-red-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-red-800">Delete my account</h2>
-        <p className="text-sm text-slate-600 mt-1">Sends a request to an administrator. Your records are removed when it is approved.</p>
-        <button onClick={requestDeletion} className="mt-3 rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Request deletion</button>
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="text-base font-semibold text-[#123047]">Download or delete your data</h2>
+        <p className="text-sm text-slate-600 mt-1">You can download your data or delete your account yourself, right away, on the Account security page.</p>
+        <Link to="/account" className="mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50">Go to Account security</Link>
       </section>
     </div>
   );

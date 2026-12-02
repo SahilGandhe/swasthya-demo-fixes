@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, UPLOAD_ROOT } from '../db.ts';
+import { db, UPLOAD_ROOT, DATA_DIR } from '../db.ts';
 import { registerJob, TMP_UPLOAD_DIR, enqueue } from './jobs.ts';
 import { DocumentEncryptor, decryptFile, rewrapDek } from './documentCrypto.ts';
 import { StreamScanner } from './scanner.ts';
@@ -114,7 +114,26 @@ export function registerUploadJobs() {
 }
 
 /** Expire abandoned uploads, purge erased documents, drop old job rows. */
+/** Daily consistent copy of the database file (documents are not in it; they are encrypted files in uploads/). Keeps the last 7. */
+function backupDatabase() {
+  const dir = path.join(DATA_DIR, 'backups');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const files = fs.readdirSync(dir).filter((f) => /^swasthya-\d{8}T\d{6}Z\.db$/.test(f)).sort();
+  const last = files[files.length - 1];
+  const everyH = Number(process.env.BACKUP_INTERVAL_HOURS || 24);
+  if (last) {
+    const age = Date.now() - fs.statSync(path.join(dir, last)).mtimeMs;
+    if (age < everyH * 3600_000) return;
+  }
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const target = path.join(dir, `swasthya-${stamp}.db`);
+  db.prepare('VACUUM INTO ?').run(target);
+  fs.chmodSync(target, 0o600);
+  for (const f of [...files, `swasthya-${stamp}.db`].slice(0, -7)) fs.rmSync(path.join(dir, f), { force: true });
+}
+
 export function maintenance() {
+  try { backupDatabase(); } catch (e) { console.error('[backup] failed:', e instanceof Error ? e.message : 'error'); }
   const now = new Date().toISOString();
   const stale = db.prepare("SELECT id FROM upload_sessions WHERE status='uploading' AND expires_at < ?").all(now) as Array<{ id: string }>;
   for (const s of stale) {

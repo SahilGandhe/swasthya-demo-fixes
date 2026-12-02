@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import compression from 'compression';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createServer as createViteServer } from 'vite';
@@ -41,6 +42,8 @@ async function startServer() {
   // shared by all users. TRUST_PROXY_HOPS can be set to 0 when running without a proxy.
   const trustHops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
   if (trustHops > 0) app.set('trust proxy', trustHops);
+  // Gzip text responses (the app bundle, JSON). Already-compressed downloads are skipped automatically.
+  app.use(compression());
   app.use(express.json({ limit: '1mb' }));
 
   // Basic security headers

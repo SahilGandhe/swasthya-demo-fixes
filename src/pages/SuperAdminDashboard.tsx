@@ -67,11 +67,11 @@ export const SuperAdminDashboard: React.FC = () => {
           {data.users.map((u: any) => (
             <tr key={u.id}><td className={td}>{u.full_name}</td><td className={`${td} font-mono`}>{u.health_id ?? '-'}</td><td className={td}>{u.email ?? '-'}</td><td className={td}>{fmt(u.created_at)}</td>
               <td className={td}><span className={`rounded-full px-2.5 py-0.5 text-xs ${u.status === 'active' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>{u.status}</span></td>
-              <td className={td}><button className="text-xs font-semibold text-[#087F8C] hover:underline" onClick={() => {
+              <td className={td}>{u.status === 'deleted' ? <span className="text-xs text-slate-500">Deleted by owner</span> : <button className="text-xs font-semibold text-[#087F8C] hover:underline" onClick={() => {
                 const next = u.status === 'active' ? 'suspended' : 'active';
                 if (next === 'suspended' && !window.confirm(`Suspend ${u.full_name}? They are signed out and their QR sessions are revoked.`)) return;
                 act(`/api/admin/users/${u.id}/status`, 'PATCH', { status: next }, next === 'active' ? 'Account reactivated.' : 'Account suspended.');
-              }}>{u.status === 'active' ? 'Suspend' : 'Reactivate'}</button></td></tr>
+              }}>{u.status === 'active' ? 'Suspend' : 'Reactivate'}</button>}</td></tr>
           ))}
         </Table></>)}
 
@@ -120,7 +120,8 @@ export const SuperAdminDashboard: React.FC = () => {
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-1.5">
             <p>Audit chain: <b className={data.audit_chain?.ok ? 'text-emerald-700' : 'text-red-700'}>{data.audit_chain?.ok ? 'intact' : 'check failed'}</b></p>
-            <p>Encryption keys: <b>{data.key_provider.name}</b></p>
+            <p>Encryption keys: <b className={data.key_provider.production_grade ? 'text-emerald-700' : 'text-amber-700'}>{data.key_provider.production_grade ? 'from secret store' : 'demo key (not for real data)'}</b></p>
+            <p>Data storage: <b className={data.persistent_storage === false ? 'text-amber-700' : 'text-emerald-700'}>{data.persistent_storage === false ? 'not on a separate volume (resets on redeploy)' : data.persistent_storage ? 'separate volume' : 'unknown'}</b></p>
           </div>
         </div>)}
     </div>

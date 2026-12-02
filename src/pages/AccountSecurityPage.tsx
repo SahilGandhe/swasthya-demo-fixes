@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, KeyRound, Smartphone, LogOut } from 'lucide-react';
+import { ShieldCheck, KeyRound, Smartphone, LogOut, Download, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
@@ -16,6 +16,7 @@ export const AccountSecurityPage: React.FC = () => {
   const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [code, setCode] = useState(''); const [pw, setPw] = useState('');
   const [qrImg, setQrImg] = useState('');
+  const [delPw, setDelPw] = useState(''); const [confirmDel, setConfirmDel] = useState(false); const [delBusy, setDelBusy] = useState(false);
   useEffect(() => { if (setup) QRCode.toDataURL(setup.otpauth_uri, { width: 192, margin: 1 }).then(setQrImg); else setQrImg(''); }, [setup]);
 
   const load = () => apiFetch<Sec>('/api/auth/security').then(setSec).catch((e) => pushToast('error', e.message));
@@ -71,6 +72,43 @@ export const AccountSecurityPage: React.FC = () => {
         <p className="text-xs text-slate-600">Sign out of every browser and phone, including this one. Use it if you lost a device.</p>
         <button className="px-4 py-2 border border-rose-200 text-rose-700 rounded-lg text-xs" onClick={async () => { try { await post('/api/auth/logout-all'); logout(); } catch (e) { pushToast('error', e instanceof Error ? e.message : 'Failed'); } }}>Sign out everywhere</button>
       </section>
+
+      {sec.is_patient && (
+        <section className={`${card} xl:col-span-2`}>
+          <h2 className="text-sm font-semibold flex items-center gap-2"><Download className="w-4 h-4 text-teal-700" />Your data</h2>
+          <p className="text-xs text-slate-600">Download your profile, medicines, document list, sharing sessions and access history as one file. Your uploaded files are not inside it, so download them from My Records first if you want to keep them.</p>
+          <button className={btn} onClick={async () => {
+            try {
+              const res = await fetch('/api/me/export', { credentials: 'same-origin', headers: { 'X-Requested-With': 'swasthya-web' } });
+              if (!res.ok) throw new Error('Could not prepare your data.');
+              const url = URL.createObjectURL(await res.blob());
+              const a = document.createElement('a'); a.href = url; a.download = 'swasthya-my-data.json'; a.click(); URL.revokeObjectURL(url);
+              pushToast('success', 'Your data was downloaded.');
+            } catch (e) { pushToast('error', e instanceof Error ? e.message : 'Could not prepare your data.'); }
+          }}>Download my data</button>
+
+          <div className="border-t border-slate-100 pt-3 mt-1 space-y-2">
+            <h3 className="text-sm font-semibold text-rose-800 flex items-center gap-2"><Trash2 className="w-4 h-4" />Delete my account</h3>
+            <p className="text-xs text-slate-600">This happens right away and cannot be undone. Your documents are erased, your profile and medicines are deleted, every QR link stops working and you are signed out. A record that an account existed, without any health information, stays in the audit trail.</p>
+            {!confirmDel ? (
+              <button className="px-4 py-2 border border-rose-200 text-rose-700 rounded-lg text-xs" onClick={() => setConfirmDel(true)}>Delete my account</button>
+            ) : (
+              <div className="space-y-2 max-w-sm">
+                <label htmlFor="del-pw" className="text-xs text-slate-700">Type your password to confirm</label>
+                <input id="del-pw" type="password" autoComplete="current-password" value={delPw} onChange={(e) => setDelPw(e.target.value)} className={input} />
+                <div className="flex gap-2">
+                  <button disabled={!delPw || delBusy} className="px-4 py-2 bg-rose-700 text-white rounded-lg text-xs font-semibold hover:bg-rose-800 disabled:opacity-60" onClick={async () => {
+                    setDelBusy(true);
+                    try { await post('/api/me/delete-account', { password: delPw }); logout(); }
+                    catch (e) { pushToast('error', e instanceof Error ? e.message : 'Could not delete the account.'); setDelBusy(false); }
+                  }}>Delete everything</button>
+                  <button className="px-4 py-2 border border-slate-200 rounded-lg text-xs" onClick={() => { setConfirmDel(false); setDelPw(''); }}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <p className="xl:col-span-2 text-[11px] text-slate-500 flex items-start gap-1.5"><ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />Your files are encrypted on our servers. SWASTHYA can read them while processing them for you (for example to show them to you), so this is not end-to-end encryption.</p>
       </div>

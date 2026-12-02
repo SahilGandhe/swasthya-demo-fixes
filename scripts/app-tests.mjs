@@ -62,7 +62,9 @@ check('Medicine can be removed', (await api(`/api/me/medications/${m.data.id}`, 
 
 // Support and public contact
 check('Support request can be sent', (await api('/api/me/support', { method: 'POST', token: T, json: { category: 'help', subject: 'Question', description: 'How does sharing work?' } })).status === 201);
-check('Deletion request can be sent once', (await api('/api/me/delete-request', { method: 'POST', token: T })).status === 201 && (await api('/api/me/delete-request', { method: 'POST', token: T })).status === 409);
+const exp = await api('/api/me/export', { token: T });
+check('Patient can download their own data', exp.status === 200 && !!exp.data?.profile?.health_id && Array.isArray(exp.data?.documents), exp.status);
+check('Export is not cached', (exp.headers.get('cache-control') || '').includes('no-store'));
 check('Contact form validates input', (await api('/api/public/contact', { method: 'POST', json: { name: 'A', email: 'x', message: '' } })).status === 400);
 check('Contact form accepts valid input', (await api('/api/public/contact', { method: 'POST', json: { name: 'Visitor', email: 'v@example.com', message: 'Hello there' } })).status === 201);
 
@@ -110,6 +112,22 @@ if (process.env.SERVER_LOG) {
   check('Reset link works only once', (await api('/api/auth/reset-password', { method: 'POST', json: { token: rTok, password: newPw } })).status === 400);
   check('Old password no longer works', (await loginRaw(email, reg.password)).status !== 200);
   check('New password works', (await loginRaw(email, newPw)).status === 200);
+}
+
+// Self-service account deletion (own throwaway account)
+{
+  const e2 = `del${Date.now()}@example.com`;
+  const rr = await api('/api/auth/register', { method: 'POST', json: { ...reg, email: e2 } });
+  const L = await loginRaw(e2, reg.password); const T2 = L.token;
+  const sh = await api('/api/sharing', { method: 'POST', token: T2, json: { label: 'Visit', purpose: 'Test', scopes: ['identity'], expires_in_minutes: 60, consent: true } });
+  check('Wrong password does not delete and does not sign out', (await api('/api/me/delete-account', { method: 'POST', token: T2, json: { password: 'nope-nope-1' } })).status === 403 && (await api('/api/me/profile', { token: T2 })).status === 200);
+  check('Account can be deleted with the password', (await api('/api/me/delete-account', { method: 'POST', token: T2, json: { password: reg.password } })).status === 200);
+  check('Deleted account cannot sign in', (await loginRaw(e2, reg.password)).status !== 200);
+  check('Deleted account session no longer works', (await api('/api/me/profile', { token: T2 })).status === 401);
+  check('Deleted account email can register again', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: e2 } })).status === 201);
+  const tok = sh.data?.url?.split('/health-access/')[1];
+  const o = await api('/api/access/open', { method: 'POST', json: { token: tok } });
+  check('QR link of a deleted account stops working', !!tok && o.status >= 400, o.status);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

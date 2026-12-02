@@ -101,6 +101,14 @@ const decrypt = (b) => {
 };
 
 async function restore() {
+  let last;
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    try { return await restoreOnce(); } catch (e) { last = e; log(`restore attempt ${attempt} failed: ${e.message}; retrying`); await new Promise(r => setTimeout(r, 3000)); }
+  }
+  throw last;
+}
+
+async function restoreOnce() {
   if (fs.existsSync(path.join(DATA, 'swasthya.db'))) { log('database already present, skipping restore'); return; }
   const ptrBuf = await kvGet('latest');
   if (!ptrBuf) { log('no snapshot found, starting fresh (first deploy)'); return; }

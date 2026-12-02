@@ -22,13 +22,14 @@ export const SuperAdminDashboard: React.FC = () => {
   const { pushToast } = useAuthStore();
   const [tab, setTab] = useState<Tab>('overview');
   const [data, setData] = useState<any>(null);
+  const [dataTab, setDataTab] = useState<Tab | null>(null);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     const url = { overview: '/api/admin/overview', users: `/api/admin/users?q=${encodeURIComponent(q)}`, sessions: '/api/admin/sessions', logs: '/api/admin/access-logs', support: '/api/admin/support', system: '/api/admin/system' }[tab];
-    try { setData(await apiFetch(url)); } catch (e) { setData(null); pushToast('error', e instanceof Error ? e.message : 'Could not load.'); }
+    try { const d = await apiFetch(url); setData(d); setDataTab(tab); } catch (e) { setData(null); setDataTab(null); pushToast('error', e instanceof Error ? e.message : 'Could not load.'); }
     finally { setLoading(false); }
   }, [tab, q, pushToast]);
   useEffect(() => { const t = setTimeout(load, tab === 'users' ? 250 : 0); return () => clearTimeout(t); }, [load, tab]);
@@ -50,9 +51,9 @@ export const SuperAdminDashboard: React.FC = () => {
             className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px ${tab === k ? 'border-[#087F8C] text-[#087F8C]' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>
         ))}
       </div>
-      {loading && !data && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading</div>}
+      {loading && dataTab !== tab && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading</div>}
 
-      {data && tab === 'overview' && (
+      {data && dataTab === tab && tab === 'overview' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {([['Patients', data.counts.users], ['Active accounts', data.counts.active_users], ['Suspended', data.counts.suspended_users], ['Active QR sessions', data.counts.active_sessions], ['QR sessions created', data.counts.total_sessions], ['Successful viewer opens', data.counts.viewer_accesses], ['Open support requests', data.counts.open_requests]] as Array<[string, number]>).map(([l, v]) => (
             <div key={l} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">{l}</p><p className="mt-1 text-2xl font-bold text-[#123047]">{v}</p></div>
@@ -60,7 +61,7 @@ export const SuperAdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {data && tab === 'users' && (<>
+      {data && dataTab === tab && tab === 'users' && (<>
         <input aria-label="Search users" placeholder="Search name, email or Health ID" value={q} onChange={(e) => setQ(e.target.value)} className="w-full sm:w-80 rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
         <Table head={['Name', 'Health ID', 'Email', 'Joined', 'Status', '']} count={data.users.length}>
           {data.users.map((u: any) => (
@@ -74,7 +75,7 @@ export const SuperAdminDashboard: React.FC = () => {
           ))}
         </Table></>)}
 
-      {data && tab === 'sessions' && (
+      {data && dataTab === tab && tab === 'sessions' && (
         <Table head={['Label', 'Health ID', 'Created', 'Expires', 'Opens', 'State', '']} count={data.sessions.length} empty="No QR sessions yet.">
           {data.sessions.map((s: any) => (
             <tr key={s.id}><td className={td}>{s.label}</td><td className={`${td} font-mono`}>{s.health_id ?? '-'}</td><td className={td}>{fmt(s.created_at)}</td><td className={td}>{fmt(s.expires_at)}</td><td className={td}>{s.access_count}</td><td className={`${td} capitalize`}>{s.state}</td>
@@ -82,12 +83,12 @@ export const SuperAdminDashboard: React.FC = () => {
           ))}
         </Table>)}
 
-      {data && tab === 'logs' && (
+      {data && dataTab === tab && tab === 'logs' && (
         <Table head={['When', 'Health ID', 'Event', 'Result']} count={data.logs.length} empty="No access events yet.">
           {data.logs.map((l: any) => (<tr key={l.id}><td className={td}>{fmt(l.accessed_at)}</td><td className={`${td} font-mono`}>{l.health_id ?? '-'}</td><td className={td}>{String(l.event_type).replace(/_/g, ' ')}</td><td className={td}>{String(l.status).replace(/_/g, ' ')}</td></tr>))}
         </Table>)}
 
-      {data && tab === 'support' && (
+      {data && dataTab === tab && tab === 'support' && (
         <div className="space-y-3">
           {data.tickets.length === 0 && <p className="text-sm text-slate-500">No support requests.</p>}
           {data.tickets.map((t: any) => (
@@ -110,7 +111,7 @@ export const SuperAdminDashboard: React.FC = () => {
           ))}
         </div>)}
 
-      {data && tab === 'system' && (
+      {data && dataTab === tab && tab === 'system' && (
         <div className="grid sm:grid-cols-2 gap-4 text-sm">
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-1.5">
             <p>Database: <b>{data.database}</b></p><p>Uptime: <b>{Math.round(data.uptime_seconds / 60)} min</b></p>

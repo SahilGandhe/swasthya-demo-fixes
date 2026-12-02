@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { reportError } from './alerts.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -130,6 +131,16 @@ function backupDatabase() {
   const target = path.join(dir, `swasthya-${stamp}.db`);
   db.prepare('VACUUM INTO ?').run(target);
   fs.chmodSync(target, 0o600);
+  // Verify the backup is restorable before calling the day a success: open it read-only and
+  // run SQLite's own integrity check. A corrupt backup nobody noticed is worse than none.
+  const check = new DatabaseSync(target, { readOnly: true });
+  try {
+    const row = check.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined;
+    if (row?.integrity_check !== 'ok') throw new Error('backup integrity_check not ok');
+    console.log(`[maintenance] backup verified ok (${Math.round(fs.statSync(target).size / 1024)} KB)`);
+  } finally {
+    check.close();
+  }
   for (const f of [...files, `swasthya-${stamp}.db`].slice(0, -7)) fs.rmSync(path.join(dir, f), { force: true });
 }
 

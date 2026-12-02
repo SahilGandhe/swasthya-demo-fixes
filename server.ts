@@ -40,6 +40,20 @@ async function startServer() {
 
   const app = express();
   const isProdEnv = process.env.NODE_ENV === 'production';
+
+  // Optional privacy analytics (Umami Cloud free tier, no card): cookieless, no personal data,
+  // respects Do Not Track, and loads only on the pages in PUBLIC_ANALYTICS_PAGES.
+  const ANALYTICS_ID = /^[0-9a-f-]{36}$/.test(process.env.PUBLIC_ANALYTICS_ID || '')
+    ? (process.env.PUBLIC_ANALYTICS_ID as string)
+    : '';
+  const PUBLIC_ANALYTICS_PAGES = new Set(['/', '/login', '/register', '/forgot-password']);
+  const ANALYTICS_TAG = ANALYTICS_ID
+    ? `<script defer src="https://cloud.umami.is/script.js" data-website-id="${ANALYTICS_ID}" data-do-not-track="true"></script>`
+    : '';
+  let INDEX_HTML = '';
+  try {
+    INDEX_HTML = fs.readFileSync(path.resolve(process.cwd(), 'dist', 'index.html'), 'utf8');
+  } catch { /* dev mode: dist may not exist yet */ }
   app.disable('x-powered-by');
   // Behind the hosting platform's reverse proxy the real client IP arrives in X-Forwarded-For.
   // Without this every visitor shares the proxy's IP, so rate limits (and audit-log IPs) would be
@@ -65,16 +79,18 @@ async function startServer() {
       res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
       // Content-Security-Policy for the shipped single-page app: scripts only from our own origin,
       // Google Fonts (already used by the page) for styles/fonts, no plugins, no framing.
+      // The privacy analytics host (Umami, cookieless) is allowed only when PUBLIC_ANALYTICS_ID is set.
+      const analyticsHost = ANALYTICS_ID ? ' https://cloud.umami.is' : '';
       res.setHeader(
         'Content-Security-Policy',
         [
           "default-src 'self'",
-          "script-src 'self'",
+          `script-src 'self'${analyticsHost}`,
           "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
           "font-src 'self' data: https://fonts.gstatic.com",
           "img-src 'self' data: blob:",
           "media-src 'self' blob:",
-          "connect-src 'self'",
+          `connect-src 'self'${analyticsHost}`,
           "worker-src 'self' blob:",
           "frame-src 'self' blob:",
           "object-src 'none'",
@@ -170,9 +186,16 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distDir, 'index.html'));
+      // Privacy analytics (Umami: cookieless, no personal data, honours Do Not Track) is injected
+      // ONLY on the public marketing/auth pages. Patient, admin and viewer screens never get it.
+      if (!ANALYTICS_ID || !INDEX_HTML || !PUBLIC_ANALYTICS_PAGES.has(req.path)) {
+        res.sendFile(path.join(distDir, 'index.html'));
+        return;
+      }
+      const html = INDEX_HTML.replace('</head>', `${ANALYTICS_TAG}</head>`);
+      res.type('html').send(html);
     });
   }
 

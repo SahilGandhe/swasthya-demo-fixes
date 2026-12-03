@@ -17,7 +17,7 @@ const Cta: React.FC = () => (
   </div>
 );
 const Card: React.FC<{ icon: React.ComponentType<{ className?: string }>; title: string; text: string }> = ({ icon: Icon, title, text }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-5">
+  <div className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-1 hover:shadow-lg">
     <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E6F9F6] text-[#087F8C]"><Icon className="w-5 h-5" /></span>
     <h3 className="mt-3 text-base font-semibold text-[#123047]">{title}</h3>
     <p className="mt-1 text-sm text-slate-600">{text}</p>
@@ -43,14 +43,17 @@ const STEPS: Array<[string, string]> = [
 
 export const HomePage: React.FC = () => (
   <>
-    <div className="bg-gradient-to-b from-[#E9F5F7] to-[#F5FAFB]">
-      <div className="mx-auto max-w-6xl px-5 py-14 sm:py-20 grid gap-10 lg:grid-cols-2 items-center">
+    <div className="relative overflow-hidden bg-gradient-to-b from-[#E9F5F7] to-[#F5FAFB]">
+      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#087F8C]/15 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -left-24 bottom-0 h-64 w-64 rounded-full bg-[#2DD4BF]/15 blur-3xl" />
+      <div className="relative mx-auto max-w-6xl px-5 py-14 sm:py-20 grid gap-10 lg:grid-cols-2 items-center">
         <div>
-          <h1 className="text-3xl sm:text-5xl font-bold leading-tight text-[#123047]">Your health records. Shared only when you say so.</h1>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#087F8C]/20 bg-white px-3 py-1 text-xs font-semibold text-[#087F8C]"><ShieldCheck className="h-3.5 w-3.5" /> You choose who sees what</span>
+          <h1 className="mt-4 text-3xl sm:text-5xl font-bold leading-tight text-[#123047]">Your health records. Shared only when you say so.</h1>
           <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-xl">SWASTHYA keeps your records in one place and gives you a Health ID with a QR code. When someone needs to see something, you create a short-lived QR session with exactly what you want to show.</p>
           <Cta />
         </div>
-        <div className="rounded-2xl bg-[#123047] p-6 text-white shadow-xl max-w-md w-full justify-self-center lg:justify-self-end">
+        <div className="rounded-3xl bg-gradient-to-br from-[#123047] via-[#0d4a5c] to-[#087F8C] p-6 text-white shadow-2xl ring-1 ring-white/10 lg:-rotate-2 transition-transform hover:rotate-0 max-w-md w-full justify-self-center lg:justify-self-end">
           <p className="text-xs text-slate-300">Example card (not a real person)</p>
           <p className="mt-6 text-xl font-bold">Example Name</p>
           <p className="mt-1 font-mono text-teal-300">SW-XXXX-XXXX</p>

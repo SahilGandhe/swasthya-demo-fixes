@@ -16,6 +16,7 @@ import recordsRoutes from './server/routes/records.ts';
 import adminRoutes from './server/routes/admin.ts';
 import { patientRouter as sharingRoutes, accessRouter as accessRoutes } from './server/routes/sharing.ts';
 import publicRoutes from './server/routes/public.ts';
+import hospitalRoutes from './server/routes/hospital.ts';
 import meRoutes from './server/routes/me.ts';
 
 // A failed background task (for example a document-processing worker) must never take the whole
@@ -139,6 +140,7 @@ async function startServer() {
   app.use('/api/access', accessRoutes);
   app.use('/api/me', meRoutes);
   app.use('/api/public', publicRoutes);
+app.use('/api/hospital', hospitalRoutes);
 
   // Unknown API routes return JSON instead of falling through to the HTML app shell.
   app.use('/api', (_req, res) => {

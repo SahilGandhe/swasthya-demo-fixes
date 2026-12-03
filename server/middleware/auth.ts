@@ -44,7 +44,7 @@ function resolveJwtSecret(): string {
 
 const JWT_SECRET = resolveJwtSecret();
 
-export type UserRole = 'patient' | 'super_admin';
+export type UserRole = 'patient' | 'hospital' | 'super_admin';
 
 export interface AuthUser {
   id: string;
@@ -53,6 +53,7 @@ export interface AuthUser {
   full_name: string;
   role: UserRole;
   preferred_language: string;
+  hospital_id?: string | null;
 }
 
 export interface AuthedRequest extends Request {
@@ -184,7 +185,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
     if (typeof decoded.sub !== 'string') throw new Error('not a session token');
     if (isTokenRevoked(decoded)) throw new Error('session revoked');
     const row = db
-      .prepare('SELECT id, email, phone, full_name, role, preferred_language, status, sessions_valid_after FROM users WHERE id = ?')
+      .prepare('SELECT id, email, phone, full_name, role, preferred_language, status, sessions_valid_after, hospital_id FROM users WHERE id = ?')
       .get(decoded.sub) as (AuthUser & { status: string; sessions_valid_after: string | null }) | undefined;
 
     if (!row || row.status !== 'active') {
@@ -203,6 +204,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
       full_name: row.full_name,
       role: row.role,
       preferred_language: row.preferred_language,
+      hospital_id: row.hospital_id,
     };
     next();
   } catch {

@@ -21,16 +21,16 @@ async function loginRaw(identifier, password) {
 
 // Registration
 const email = `test${Date.now()}@example.com`;
-const reg = { full_name: 'Test Person', email, password: 'Correct-Horse-91', date_of_birth: '1990-04-02', gender: 'Female', blood_group: 'O+' };
+const reg = { full_name: 'Test Person', email, password: 'Correct-Horse-91', date_of_birth: '1990-04-02', gender: 'Female', blood_group: 'O+', govt_id_type: 'aadhaar', govt_id_number: '234567890123', id_consent: true };
 const r1 = await api('/api/auth/register', { method: 'POST', json: reg });
 check('Registration succeeds', r1.status === 201, r1.status);
 check('Health ID has SW-XXXX-XXXX format', /^SW-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(r1.data?.health_id || ''), r1.data?.health_id);
 check('Duplicate email is rejected', (await api('/api/auth/register', { method: 'POST', json: reg })).status === 409);
 check('Missing email is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: undefined } })).status === 400);
 check('Invalid email is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: 'nope' } })).status === 400);
-check('Short password is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `b${email}`, password: 'abc' } })).status === 400);
-check('Common password is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `c${email}`, password: 'password123' } })).status === 400);
-check('Registration cannot choose a role', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `d${email}`, role: 'super_admin' } })).data?.user?.role === 'patient');
+check('Short password is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `b${email}`, password: 'abc', govt_id_number: '111111111112' } })).status === 400);
+check('Common password is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `c${email}`, password: 'password123', govt_id_number: '111111111113' } })).status === 400);
+check('Registration cannot choose a role', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: `d${email}`, role: 'super_admin', govt_id_number: '111111111114' } })).data?.user?.role === 'patient');
 
 // Login
 const bad = await loginRaw(email, 'wrong-password-1');
@@ -117,14 +117,14 @@ if (process.env.SERVER_LOG) {
 // Self-service account deletion (own throwaway account)
 {
   const e2 = `del${Date.now()}@example.com`;
-  const rr = await api('/api/auth/register', { method: 'POST', json: { ...reg, email: e2 } });
+  const rr = await api('/api/auth/register', { method: 'POST', json: { ...reg, email: e2, govt_id_number: '987654321098' } });
   const L = await loginRaw(e2, reg.password); const T2 = L.token;
   const sh = await api('/api/sharing', { method: 'POST', token: T2, json: { label: 'Visit', purpose: 'Test', scopes: ['identity'], expires_in_minutes: 60, consent: true } });
   check('Wrong password does not delete and does not sign out', (await api('/api/me/delete-account', { method: 'POST', token: T2, json: { password: 'nope-nope-1' } })).status === 403 && (await api('/api/me/profile', { token: T2 })).status === 200);
   check('Account can be deleted with the password', (await api('/api/me/delete-account', { method: 'POST', token: T2, json: { password: reg.password } })).status === 200);
   check('Deleted account cannot sign in', (await loginRaw(e2, reg.password)).status !== 200);
   check('Deleted account session no longer works', (await api('/api/me/profile', { token: T2 })).status === 401);
-  check('Deleted account email can register again', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: e2 } })).status === 201);
+  check('Deleted account email can register again', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: e2, govt_id_number: '987654321098' } })).status === 201);
   const tok = sh.data?.url?.split('/health-access/')[1];
   const o = await api('/api/access/open', { method: 'POST', json: { token: tok } });
   check('QR link of a deleted account stops working', !!tok && o.status >= 400, o.status);

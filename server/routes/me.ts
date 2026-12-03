@@ -57,6 +57,45 @@ function buildProfile(userId: string) {
   };
 }
 
+// Hospital access requests: the patient approves or denies. Nothing without patient permission.
+router.get('/access-requests', (req: AuthedRequest, res) => {
+  const patient = patientFor(req.user!.id);
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' });
+  const rows = db.prepare(`
+    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, h.name AS hospital_name, h.city AS hospital_city
+    FROM access_requests ar JOIN hospitals h ON h.id = ar.hospital_id
+    WHERE ar.patient_id = ? ORDER BY ar.created_at DESC LIMIT 100
+  `).all(patient.id);
+  res.json({ requests: rows });
+});
+
+router.post('/access-requests/:id/decide', rateLimit(30, 60_000), (req: AuthedRequest, res) => {
+  const patient = patientFor(req.user!.id);
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' });
+  const decision = (req.body as { decision?: string }).decision;
+  if (decision !== 'approved' && decision !== 'denied' && decision !== 'revoked') {
+    return res.status(400).json({ error: 'decision must be approved, denied or revoked.' });
+  }
+  const row = db.prepare('SELECT id, status, hospital_id FROM access_requests WHERE id = ? AND patient_id = ?')
+    .get(req.params.id, patient.id) as { id: string; status: string; hospital_id: string } | undefined;
+  if (!row) return res.status(404).json({ error: 'Request not found.' });
+  if (row.status === 'pending' && decision === 'revoked') return res.status(400).json({ error: 'Only granted access can be revoked.' });
+  if (row.status === 'approved' && decision !== 'revoked') return res.status(400).json({ error: 'Access already granted; revoke it instead.' });
+  db.prepare('UPDATE access_requests SET status = ?, decided_at = ? WHERE id = ?')
+    .run(decision, new Date().toISOString(), row.id);
+  auditEvent({ actor: req.user!.id, action: `ACCESS_${decision.toUpperCase()}`, subject: patient.id, detail: row.hospital_id, ip: req.ip });
+  res.json({ ok: true, status: decision });
+});
+
+// Honest storage usage for the UI (no inflated per-user claims).
+router.get('/storage', (req: AuthedRequest, res) => {
+  const patient = patientFor(req.user!.id);
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' });
+  const quota = Number(process.env.PATIENT_QUOTA_BYTES || 250 * 1024 * 1024);
+  const used = (db.prepare('SELECT COALESCE(SUM(file_size_bytes),0) AS b FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL').get(patient.id) as { b: number }).b;
+  res.json({ used_bytes: used, quota_bytes: quota });
+});
+
 router.get('/profile', (req: AuthedRequest, res) => {
   const profile = buildProfile(req.user!.id);
   if (!profile) return res.status(404).json({ error: 'Patient profile not found.' });
@@ -208,7 +247,7 @@ router.post('/delete-account', rateLimit(5, 10 * 60_000), async (req: AuthedRequ
       }
       db.prepare('UPDATE sharing_sessions SET revoked_at = COALESCE(revoked_at, ?), label = ?, purpose = ?, pin_hash = NULL WHERE patient_id = ?').run(now, 'Deleted', '', p.id);
       db.prepare("UPDATE patient_profiles SET chronic_conditions_json = '[]', allergies_json = '[]', baseline_notes = '', updated_at = ? WHERE patient_id = ?").run(now, p.id);
-      db.prepare("UPDATE patients SET date_of_birth = '1900-01-01', gender = '', blood_group = 'Unknown', emergency_contact_name = NULL, emergency_contact_phone = NULL WHERE id = ?").run(p.id);
+      db.prepare("UPDATE patients SET date_of_birth = '1900-01-01', gender = '', blood_group = 'Unknown', emergency_contact_name = NULL, emergency_contact_phone = NULL, govt_id_type = NULL, govt_id_last4 = NULL, govt_id_hash = NULL WHERE id = ?").run(p.id);
       db.prepare("UPDATE patient_health_ids SET status = 'closed' WHERE patient_id = ?").run(p.id);
     }
     db.prepare('DELETE FROM email_tokens WHERE user_id = ?').run(req.user!.id);

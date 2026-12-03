@@ -11,6 +11,7 @@ function appendAudit(e: { actor: string; action: string; target?: string; detail
 }
 import { z } from 'zod';
 import { db } from '../db.ts';
+import { normalizeGovtId, govtIdHash, last4 } from '../services/govtId.ts';
 import {
   requireAuth,
   signSessionToken,
@@ -38,6 +39,9 @@ const RegisterSchema = z.object({
   has_smartphone: z.boolean().default(true),
   preferred_language: z.string().default('en'),
   jurisdiction: z.string().default('IN'),
+  govt_id_type: z.enum(['aadhaar', 'pan']),
+  govt_id_number: z.string().min(4).max(30),
+  id_consent: z.literal(true),
 });
 
 function generateUniqueHealthId(): string {
@@ -53,6 +57,15 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
     return res.status(400).json({ error: 'Invalid registration details', details: parsed.error.flatten() });
   }
   const data = parsed.data;
+  const normalizedId = normalizeGovtId(data.govt_id_type, data.govt_id_number);
+  if (!normalizedId) {
+    return res.status(400).json({ error: 'That does not look like a valid Aadhaar (12 digits) or PAN (ABCDE1234F).' });
+  }
+  const idHash = govtIdHash(normalizedId);
+  const dupId = db.prepare('SELECT id FROM patients WHERE govt_id_hash = ?').get(idHash);
+  if (dupId) {
+    return res.status(409).json({ error: 'A SWASTHYA profile already exists for this government ID.' });
+  }
   const emailVal = data.email.trim().toLowerCase();
   const phoneVal = data.phone && data.phone.trim() !== '' ? data.phone.trim() : null;
 
@@ -86,9 +99,11 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   `).run(userId, emailVal, phoneVal, passwordHash, data.full_name, data.preferred_language, now);
 
   db.prepare(`
-    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, jurisdiction, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(patientId, userId, data.date_of_birth, data.gender, data.blood_group, data.has_smartphone ? 1 : 0, data.jurisdiction, now);
+    INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, jurisdiction, created_at,
+      govt_id_type, govt_id_last4, govt_id_hash, created_by, consent_confirmed_at, claimed)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'self', ?, 1)
+  `).run(patientId, userId, data.date_of_birth, data.gender, data.blood_group, data.has_smartphone ? 1 : 0, data.jurisdiction, now,
+    data.govt_id_type, last4(normalizedId), idHash, now);
 
   db.prepare(`
     INSERT INTO patient_health_ids (id, patient_id, health_id, qr_token_secret, status, issued_at)
@@ -119,6 +134,58 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
     user: authUser,
     health_id: healthId,
     patient_id: patientId,
+  });
+});
+
+// Claim a profile a hospital created: Health ID + date of birth prove identity at the desk level,
+// then the patient sets their own email and password. (OTP-verified claiming needs paid SMS/email
+// delivery; tracked as a production gap, not demo scope.)
+const ClaimSchema = z.object({
+  health_id: z.string().min(6).max(20),
+  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  email: z.string().email().max(200),
+  password: z.string().min(8).max(128),
+});
+
+router.post('/claim', rateLimit(10, 10 * 60_000), async (req, res) => {
+  const parsed = ClaimSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid claim details' });
+  const d = parsed.data;
+  const row = db.prepare(`
+    SELECT p.id AS patient_id, p.date_of_birth, p.claimed, u.id AS user_id, u.full_name, u.status
+    FROM patient_health_ids phi
+    JOIN patients p ON p.id = phi.patient_id
+    JOIN users u ON u.id = p.user_id
+    WHERE phi.health_id = ? AND phi.status = 'active'
+  `).get(d.health_id.trim().toUpperCase()) as any;
+  // Same error whether the ID is wrong, the DOB mismatches or the profile is already claimed:
+  // no enumeration of which Health IDs exist.
+  const fail = () => res.status(400).json({ error: 'Health ID and date of birth do not match an unclaimed profile.' });
+  if (!row || row.claimed || row.date_of_birth !== d.date_of_birth) return fail();
+  const emailVal = d.email.trim().toLowerCase();
+  if (db.prepare('SELECT id FROM users WHERE email = ?').get(emailVal)) {
+    return res.status(409).json({ error: 'An account with this email already exists.' });
+  }
+  const policy = passwordPolicyError(d.password, row.full_name, emailVal, '');
+  if (policy) return res.status(400).json({ error: policy });
+  const passwordHash = await hashPassword(d.password);
+  db.prepare("UPDATE users SET email = ?, password_hash = ?, is_verified = 1, status = 'active' WHERE id = ?")
+    .run(emailVal, passwordHash, row.user_id);
+  db.prepare('UPDATE patients SET claimed = 1 WHERE id = ?').run(row.patient_id);
+  auditEvent({ actor: row.user_id, action: 'PROFILE_CLAIMED', subject: row.patient_id, detail: '', ip: req.ip });
+  const authUser = {
+    id: row.user_id,
+    email: emailVal,
+    phone: null,
+    full_name: row.full_name,
+    role: 'patient' as UserRole,
+    preferred_language: 'en',
+  };
+  res.status(200).json({
+    token: startSession(req, res, signSessionToken(authUser)),
+    user: authUser,
+    health_id: d.health_id.trim().toUpperCase(),
+    patient_id: row.patient_id,
   });
 });
 

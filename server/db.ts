@@ -39,12 +39,13 @@ export function runMigrations() {
       phone TEXT UNIQUE,
       password_hash TEXT NOT NULL,
       full_name TEXT NOT NULL,
-      role TEXT NOT NULL CHECK(role IN ('patient','super_admin')),
+      role TEXT NOT NULL CHECK(role IN ('patient','hospital','super_admin')),
       preferred_language TEXT NOT NULL DEFAULT 'en',
       mfa_enabled INTEGER NOT NULL DEFAULT 0,
       is_verified INTEGER NOT NULL DEFAULT 1,
       status TEXT NOT NULL DEFAULT 'active',
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      hospital_id TEXT REFERENCES hospitals(id)
     );
 
 
@@ -61,7 +62,13 @@ export function runMigrations() {
       emergency_contact_name TEXT,
       emergency_contact_phone TEXT,
       jurisdiction TEXT NOT NULL DEFAULT 'IN',
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      govt_id_type TEXT CHECK(govt_id_type IN ('aadhaar','pan')),
+      govt_id_last4 TEXT,
+      govt_id_hash TEXT UNIQUE,
+      created_by TEXT NOT NULL DEFAULT 'self',
+      consent_confirmed_at TEXT,
+      claimed INTEGER NOT NULL DEFAULT 1
     );
 
     CREATE TABLE IF NOT EXISTS patient_health_ids (
@@ -83,7 +90,26 @@ export function runMigrations() {
       updated_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS medical_documents (
+    CREATE TABLE IF NOT EXISTS hospitals (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      city TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','suspended')),
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS access_requests (
+      id TEXT PRIMARY KEY,
+      hospital_id TEXT NOT NULL REFERENCES hospitals(id),
+      patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+      requested_by_user_id TEXT NOT NULL REFERENCES users(id),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','denied','revoked')),
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_access_requests_open ON access_requests(hospital_id, patient_id) WHERE status IN ('pending','approved');
+
+        CREATE TABLE IF NOT EXISTS medical_documents (
       id TEXT PRIMARY KEY,
       patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
       uploaded_by_user_id TEXT NOT NULL REFERENCES users(id),
@@ -207,6 +233,46 @@ export function runMigrations() {
     CREATE INDEX IF NOT EXISTS idx_diagnoses_patient ON diagnoses(patient_id);
     CREATE INDEX IF NOT EXISTS idx_medications_patient ON medications(patient_id);
   `);
+
+  // Column adds for the refocus model (idempotent: SQLite errors on duplicates, so guard each).
+  const colsOf = (t: string) => new Set((db.prepare(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((c) => c.name));
+  const addCol = (t: string, name: string, ddl: string) => {
+    if (!colsOf(t).has(name)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${ddl}`);
+  };
+  addCol('users', 'hospital_id', 'hospital_id TEXT REFERENCES hospitals(id)');
+  addCol('patients', 'govt_id_type', "govt_id_type TEXT CHECK(govt_id_type IN ('aadhaar','pan'))");
+  addCol('patients', 'govt_id_last4', 'govt_id_last4 TEXT');
+  addCol('patients', 'govt_id_hash', 'govt_id_hash TEXT');
+  addCol('patients', 'created_by', "created_by TEXT NOT NULL DEFAULT 'self'");
+  addCol('patients', 'consent_confirmed_at', 'consent_confirmed_at TEXT');
+  addCol('patients', 'claimed', 'claimed INTEGER NOT NULL DEFAULT 1');
+
+  // Older databases have a users CHECK that rejects the hospital role. Rebuild the table when so,
+  // preserving every column older migrations added (built from PRAGMA table_info, never a fixed list).
+  const usersSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get() as { sql: string }).sql;
+  if (!usersSql.includes("'hospital'")) {
+    const colDefs = (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string; type: string; notnull: number; dflt_value: string | null; pk: number }>)
+      .filter((c) => c.name !== 'hospital_id')
+      .map((c) => {
+        if (c.name === 'role') return "role TEXT NOT NULL CHECK(role IN ('patient','hospital','super_admin'))";
+        const unique = c.name === 'email' || c.name === 'phone' ? ' UNIQUE' : '';
+        const dflt = c.dflt_value !== null ? ` DEFAULT ${c.dflt_value}` : '';
+        return `${c.name} ${c.type || 'TEXT'}${c.pk ? ' PRIMARY KEY' : ''}${unique}${c.notnull && !c.pk ? ' NOT NULL' : ''}${dflt}`;
+      });
+    colDefs.push('hospital_id TEXT REFERENCES hospitals(id)');
+    const keepCols = (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name).filter((c) => c !== 'hospital_id');
+    db.exec('BEGIN');
+    try {
+      db.exec(`CREATE TABLE users_new (${colDefs.join(', ')})`);
+      db.exec(`INSERT INTO users_new (${keepCols.join(',')}) SELECT ${keepCols.join(',')} FROM users`);
+      db.exec('DROP TABLE users');
+      db.exec('ALTER TABLE users_new RENAME TO users');
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
 
 }
 

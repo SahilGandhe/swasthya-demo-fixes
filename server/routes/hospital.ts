@@ -1,0 +1,262 @@
+// Hospital portal. A hospital staff member can: create a patient profile at the front desk when
+// the patient has none (with the patient's consent recorded, govt ID stored masked-only), upload
+// that patient's reports, and see ONLY the records this hospital uploaded - unless the patient
+// approves full access from their own login (access_requests). Nothing without patient permission.
+import { Router } from 'express';
+import crypto from 'node:crypto';
+import multer from 'multer';
+import path from 'node:path';
+import { z } from 'zod';
+import { db, UPLOAD_ROOT } from '../db.ts';
+import { requireAuth, requireRole, rateLimit, type AuthedRequest } from '../middleware/auth.ts';
+import { hashPassword } from '../services/passwords.ts';
+import { normalizeGovtId, govtIdHash, last4, type GovtIdType } from '../services/govtId.ts';
+import { detectFileType, SERVABLE_MIME } from '../services/fileTypes.ts';
+import { encryptBufferToFile } from '../services/documentCrypto.ts';
+import { StreamScanner } from '../services/scanner.ts';
+import { auditEvent } from '../services/auditChain.ts';
+
+const router = Router();
+const hospitalOnly = [requireAuth, requireRole('hospital')] as const;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+
+const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 250 * 1024 * 1024);
+
+function myHospital(req: AuthedRequest): { id: string; name: string; city: string; status: string } | null {
+  const hid = req.user!.hospital_id;
+  if (!hid) return null;
+  const h = db.prepare('SELECT id, name, city, status FROM hospitals WHERE id = ?').get(hid) as any;
+  return h ?? null;
+}
+
+function findPatientByHealthId(healthId: string) {
+  const hid = healthId.trim().toUpperCase();
+  return db.prepare(`
+    SELECT p.id AS patient_id, p.user_id, p.date_of_birth, p.gender, p.blood_group, p.claimed, p.govt_id_type, p.govt_id_last4,
+           u.full_name, u.email, phi.health_id
+    FROM patient_health_ids phi
+    JOIN patients p ON p.id = phi.patient_id
+    JOIN users u ON u.id = p.user_id
+    WHERE phi.health_id = ? AND phi.status = 'active'
+  `).get(hid) as any;
+}
+
+function accessStatus(hospitalId: string, patientId: string): string {
+  const row = db.prepare(
+    "SELECT status FROM access_requests WHERE hospital_id = ? AND patient_id = ? AND status IN ('pending','approved')"
+  ).get(hospitalId, patientId) as { status: string } | undefined;
+  return row?.status ?? 'own_only';
+}
+
+const HospitalRegisterSchema = z.object({
+  hospital_name: z.string().min(3).max(120),
+  city: z.string().min(2).max(80),
+  staff_name: z.string().min(2).max(120),
+  email: z.string().email().max(200),
+  password: z.string().min(10).max(200),
+});
+
+router.post('/register', rateLimit(10, 60_000), async (req, res) => {
+  const parsed = HospitalRegisterSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid details', details: parsed.error.flatten() });
+  const d = parsed.data;
+  const email = d.email.trim().toLowerCase();
+  if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
+    return res.status(409).json({ error: 'An account with this email already exists.' });
+  }
+  const now = new Date().toISOString();
+  const hospitalId = `hos-${crypto.randomUUID()}`;
+  const userId = `usr-${crypto.randomUUID()}`;
+  const passwordHash = await hashPassword(d.password);
+  db.exec('BEGIN');
+  try {
+    db.prepare('INSERT INTO hospitals (id, name, city, status, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(hospitalId, d.hospital_name.trim(), d.city.trim(), 'active', now);
+    db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
+      VALUES (?, ?, NULL, ?, ?, 'hospital', 'en', 0, 1, 'active', ?, ?)`)
+      .run(userId, email, passwordHash, d.staff_name.trim(), now, hospitalId);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  auditEvent({ actor: userId, action: 'HOSPITAL_REGISTERED', subject: hospitalId, detail: d.hospital_name, ip: req.ip });
+  res.status(201).json({ ok: true, hospital_id: hospitalId });
+});
+
+// Look up a patient by Health ID (what the front desk does). Returns profile basics and this
+// hospital's access state - never another hospital's records.
+router.get('/patient/:healthId', ...hospitalOnly, (req: AuthedRequest, res) => {
+  const p = findPatientByHealthId(req.params.healthId);
+  if (!p) return res.status(404).json({ error: 'No SWASTHYA profile found for this Health ID.' });
+  const h = myHospital(req)!;
+  const status = accessStatus(h.id, p.patient_id);
+  const myDocs = db.prepare(
+    "SELECT id, title, category, document_date, file_size_bytes, created_at FROM medical_documents WHERE patient_id = ? AND source_hospital_id = ? AND deleted_at IS NULL ORDER BY document_date DESC"
+  ).all(p.patient_id, h.id);
+  const allDocs = status === 'approved'
+    ? db.prepare(
+        "SELECT id, title, category, document_date, facility_name, file_size_bytes, created_at FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL ORDER BY document_date DESC"
+      ).all(p.patient_id)
+    : [];
+  res.json({
+    health_id: p.health_id,
+    full_name: p.full_name,
+    date_of_birth: p.date_of_birth,
+    gender: p.gender,
+    blood_group: p.blood_group,
+    claimed: !!p.claimed,
+    govt_id_on_file: p.govt_id_type ? `${p.govt_id_type === 'aadhaar' ? 'Aadhaar' : 'PAN'} ****${p.govt_id_last4}` : null,
+    access: status,
+    my_uploads: myDocs,
+    all_documents: allDocs,
+  });
+});
+
+const CreatePatientSchema = z.object({
+  full_name: z.string().min(2).max(120),
+  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  gender: z.string().min(1).max(30),
+  blood_group: z.string().max(5).default(''),
+  govt_id_type: z.enum(['aadhaar', 'pan']),
+  govt_id_number: z.string().min(4).max(30),
+  consent_confirmed: z.literal(true),
+});
+
+// Front-desk profile creation. The patient is present and consents (consent_confirmed); the record
+// of that consent is stored with a timestamp. The profile starts unclaimed: the patient later claims
+// it with their Health ID + date of birth and sets their own password.
+router.post('/patients', ...hospitalOnly, rateLimit(30, 60_000), (req: AuthedRequest, res) => {
+  const parsed = CreatePatientSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid patient details', details: parsed.error.flatten() });
+  const d = parsed.data;
+  const normalized = normalizeGovtId(d.govt_id_type as GovtIdType, d.govt_id_number);
+  if (!normalized) return res.status(400).json({ error: 'That does not look like a valid Aadhaar (12 digits) or PAN (ABCDE1234F).' });
+  const hash = govtIdHash(normalized);
+  const existing = db.prepare('SELECT id FROM patients WHERE govt_id_hash = ?').get(hash) as { id: string } | undefined;
+  if (existing) {
+    const hid = db.prepare("SELECT health_id FROM patient_health_ids WHERE patient_id = ? AND status = 'active'").get(existing.id) as { health_id: string } | undefined;
+    return res.status(409).json({ error: 'A SWASTHYA profile already exists for this government ID.', health_id: hid?.health_id });
+  }
+  const h = myHospital(req)!;
+  const now = new Date().toISOString();
+  const userId = `usr-${crypto.randomUUID()}`;
+  const patientId = `pat-${crypto.randomUUID()}`;
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const part = (len: number) => Array.from({ length: len }, () => chars[crypto.randomInt(0, chars.length)]).join('');
+  const healthId = `SW-${part(4)}-${part(4)}`;
+  db.exec('BEGIN');
+  try {
+    // Placeholder login: no email/phone, unusable password, cannot sign in until the patient claims it.
+    db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at)
+      VALUES (?, NULL, NULL, ?, ?, 'patient', 'en', 0, 0, 'unclaimed', ?)`)
+      .run(userId, `!unclaimed:${crypto.randomBytes(24).toString('hex')}`, d.full_name.trim(), now);
+    db.prepare(`INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, jurisdiction, created_at,
+        govt_id_type, govt_id_last4, govt_id_hash, created_by, consent_confirmed_at, claimed)
+      VALUES (?, ?, ?, ?, ?, 1, 'IN', ?, ?, ?, ?, 'hospital', ?, 0)`)
+      .run(patientId, userId, d.date_of_birth, d.gender, d.blood_group, now,
+        d.govt_id_type, last4(normalized), hash, now);
+    db.prepare(`INSERT INTO patient_health_ids (id, patient_id, health_id, qr_token_secret, status, issued_at)
+      VALUES (?, ?, ?, ?, 'active', ?)`)
+      .run(`hid-${crypto.randomUUID()}`, patientId, healthId, crypto.randomBytes(16).toString('hex'), now);
+    db.prepare(`INSERT INTO patient_profiles (id, patient_id, chronic_conditions_json, allergies_json, baseline_notes, updated_at)
+      VALUES (?, ?, '[]', '[]', ?, ?)`)
+      .run(`prof-${crypto.randomUUID()}`, patientId, `Profile created at ${h.name}, ${h.city} (patient consented at the desk).`, now);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  auditEvent({ actor: req.user!.id, action: 'PATIENT_PROFILE_CREATED_BY_HOSPITAL', subject: patientId, detail: h.name, ip: req.ip });
+  res.status(201).json({ health_id: healthId, patient_id: patientId, full_name: d.full_name.trim() });
+});
+
+// Upload a report to a patient's profile. Same content checks and AES-256-GCM encryption as a
+// patient's own upload. Tagged with this hospital so scoping works.
+router.post('/upload', ...hospitalOnly, rateLimit(30, 60_000), upload.single('file'), async (req: AuthedRequest, res) => {
+  const { health_id, title, category, document_date, notes } = req.body as Record<string, string>;
+  if (!health_id || !title || !category) return res.status(400).json({ error: 'health_id, title and category are required.' });
+  if (title.length > 200 || (notes ?? '').length > 20_000) return res.status(400).json({ error: 'Title or notes too long.' });
+  if (document_date && !/^\d{4}-\d{2}-\d{2}/.test(document_date)) return res.status(400).json({ error: 'document_date must be YYYY-MM-DD.' });
+  const p = findPatientByHealthId(health_id);
+  if (!p) return res.status(404).json({ error: 'No SWASTHYA profile found for this Health ID.' });
+  if (!req.file) return res.status(400).json({ error: 'Attach the report file (PDF, PNG or JPG).' });
+
+  const used = (db.prepare('SELECT COALESCE(SUM(file_size_bytes),0) AS b FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL').get(p.patient_id) as { b: number }).b;
+  if (used + req.file.size > PATIENT_QUOTA) {
+    return res.status(413).json({ error: `This upload would cross the patient's storage limit (${Math.round(PATIENT_QUOTA / 1024 / 1024)} MB).` });
+  }
+  const detected = detectFileType(req.file.buffer);
+  if (!detected || !SERVABLE_MIME.has(detected.mime)) {
+    return res.status(415).json({ error: 'File content is not an allowed type. Upload a genuine PDF, PNG or JPG.' });
+  }
+  const scan = new StreamScanner(detected.mime);
+  await scan.push(req.file.buffer);
+  const scanResult = await scan.finish();
+  if (scanResult.status === 'infected') {
+    auditEvent({ actor: req.user!.id, action: 'UPLOAD_REJECTED_SCAN', subject: p.patient_id, detail: scanResult.detail, ip: req.ip });
+    return res.status(422).json({ error: `Upload blocked by content checks (${scanResult.detail}).` });
+  }
+  const hash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+  const dup = db.prepare('SELECT id, title FROM medical_documents WHERE patient_id = ? AND sha256_hash = ? AND deleted_at IS NULL').get(p.patient_id, hash) as any;
+  if (dup) return res.status(409).json({ error: `This exact file is already on the profile ("${dup.title}").` });
+
+  const h = myHospital(req)!;
+  const docId = `doc-${crypto.randomUUID()}`;
+  const storedPath = path.join(UPLOAD_ROOT, `${docId}.enc`);
+  const encMeta = await encryptBufferToFile(docId, storedPath, req.file.buffer);
+  const nowIso = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO medical_documents (
+      id, patient_id, uploaded_by_user_id, source_hospital_id, facility_name, title, category, document_date,
+      mime_type, file_size_bytes, sha256_hash, storage_path, raw_extracted_text, page_count, verification_status, created_at,
+      enc_version, wrapped_dek, kek_id, scan_status, scan_detail, original_filename
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'verified', ?, 1, ?, ?, ?, ?, ?)
+  `).run(
+    docId, p.patient_id, req.user!.id, h.id, `${h.name}, ${h.city}`, title, category,
+    document_date || nowIso.slice(0, 10), detected.mime, req.file.size, hash, storedPath,
+    `[Uploaded by ${h.name} (${detected.mime}, ${req.file.size} bytes).] Notes: ${notes || 'None provided.'}`,
+    nowIso, encMeta.wrapped_dek, encMeta.kek_id, scanResult.status, scanResult.detail, req.file.originalname.slice(0, 120)
+  );
+  auditEvent({ actor: req.user!.id, action: 'HOSPITAL_UPLOAD', subject: p.patient_id, detail: `${h.name}: ${title}`, ip: req.ip });
+  res.status(201).json({ ok: true, document_id: docId });
+});
+
+// Ask the patient for full-profile access. The patient decides from their own login.
+router.post('/access-requests', ...hospitalOnly, rateLimit(20, 60_000), (req: AuthedRequest, res) => {
+  const { health_id } = req.body as { health_id?: string };
+  if (!health_id) return res.status(400).json({ error: 'health_id is required.' });
+  const p = findPatientByHealthId(health_id);
+  if (!p) return res.status(404).json({ error: 'No SWASTHYA profile found for this Health ID.' });
+  const h = myHospital(req)!;
+  const existing = db.prepare(
+    "SELECT id, status FROM access_requests WHERE hospital_id = ? AND patient_id = ? AND status IN ('pending','approved')"
+  ).get(h.id, p.patient_id) as any;
+  if (existing) return res.status(409).json({ error: existing.status === 'approved' ? 'You already have full access.' : 'A request is already pending with the patient.' });
+  const now = new Date().toISOString();
+  db.prepare(`INSERT INTO access_requests (id, hospital_id, patient_id, requested_by_user_id, status, created_at)
+    VALUES (?, ?, ?, ?, 'pending', ?)`).run(`ar-${crypto.randomUUID()}`, h.id, p.patient_id, req.user!.id, now);
+  // Tell the patient in-app (a notification they see on their next login).
+  db.prepare(`INSERT INTO notifications (id, user_id, channel, title, message, is_read, created_at)
+    VALUES (?, ?, 'in_app', ?, ?, 0, ?)`)
+    .run(`ntf-${crypto.randomUUID()}`, p.user_id ?? null, `${h.name} requests access`,
+      `${h.name}, ${h.city} asks to see your full SWASTHYA profile. Open Approvals to allow or deny.`, now);
+  auditEvent({ actor: req.user!.id, action: 'ACCESS_REQUESTED', subject: p.patient_id, detail: h.name, ip: req.ip });
+  res.status(201).json({ ok: true });
+});
+
+router.get('/access-requests', ...hospitalOnly, (req: AuthedRequest, res) => {
+  const h = myHospital(req)!;
+  const rows = db.prepare(`
+    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, u.full_name, phi.health_id
+    FROM access_requests ar
+    JOIN patients p ON p.id = ar.patient_id
+    JOIN users u ON u.id = p.user_id
+    JOIN patient_health_ids phi ON phi.patient_id = p.id AND phi.status = 'active'
+    WHERE ar.hospital_id = ? ORDER BY ar.created_at DESC LIMIT 100
+  `).all(h.id);
+  res.json({ requests: rows });
+});
+
+router.get('/me', ...hospitalOnly, (req: AuthedRequest, res) => {
+  const h = myHospital(req);
+  if (!h) return res.status(404).json({ error: 'Hospital not found.' });
+  const uploads = (db.prepare('SELECT COUNT(*) AS c FROM medical_documents WHERE source_hospital_id = ? AND deleted_at IS NULL').get(h.id) as { c: number }).c;
+  res.json({ hospital: h, staff_name: req.user!.full_name, total_uploads: uploads });
+});
+
+export default router;

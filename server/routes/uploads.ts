@@ -30,7 +30,7 @@ import { auditEvent } from '../services/auditChain.ts';
 const router = Router();
 
 const MAX_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 2 * 1024 ** 3);
-const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 10 * 1024 ** 3);
+const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 250 * 1024 ** 2); // honest demo quota: 250 MB per patient
 const DEFAULT_CHUNK = 8 * 1024 * 1024;
 const MIN_CHUNK = 1024 * 1024;
 const MAX_CHUNK = 16 * 1024 * 1024;

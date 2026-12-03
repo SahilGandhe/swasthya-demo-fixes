@@ -33,6 +33,24 @@ router.get('/overview', ...admin, (_req: AuthedRequest, res) => {
   });
 });
 
+router.get('/hospitals', ...admin, (_req, res) => {
+  const rows = db.prepare(`
+    SELECT h.id, h.name, h.city, h.status, h.created_at,
+      (SELECT COUNT(*) FROM users u WHERE u.hospital_id = h.id) AS staff_count,
+      (SELECT COUNT(*) FROM medical_documents d WHERE d.source_hospital_id = h.id AND d.deleted_at IS NULL) AS uploads
+    FROM hospitals h ORDER BY h.created_at DESC LIMIT 200
+  `).all();
+  res.json({ hospitals: rows });
+});
+
+router.patch('/hospitals/:id', ...admin, (req, res) => {
+  const status = (req.body as { status?: string }).status;
+  if (status !== 'active' && status !== 'suspended') return res.status(400).json({ error: 'status must be active or suspended.' });
+  const r = db.prepare('UPDATE hospitals SET status = ? WHERE id = ?').run(status, req.params.id);
+  if (!r.changes) return res.status(404).json({ error: 'Hospital not found.' });
+  res.json({ ok: true });
+});
+
 router.get('/users', ...admin, (req: AuthedRequest, res) => {
   const q = typeof req.query.q === 'string' ? `%${req.query.q.trim().toLowerCase()}%` : '%';
   const rows = db.prepare(

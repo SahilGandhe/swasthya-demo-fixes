@@ -329,6 +329,9 @@ function ensureDemoHospital() {
   if (process.env.SEED_DEMO_DATA === 'off') return;
   const demoPatient = db.prepare("SELECT id FROM users WHERE email = 'aarav.sharma@demo.swasthya.in'").get();
   if (!demoPatient) return;
+  // Heal demo staff whose hospital_id was nulled by a users-table rebuild on an already-migrated DB.
+  db.prepare("UPDATE users SET hospital_id = 'hos-demo-1' WHERE id = 'usr-hospital-1' AND hospital_id IS NULL").run();
+  db.prepare("UPDATE users SET hospital_id = 'ins-demo-1' WHERE id = 'usr-insurer-1' AND hospital_id IS NULL").run();
   if (db.prepare("SELECT id FROM hospitals WHERE id = 'ins-demo-1'").get()) return;
   const now = new Date().toISOString();
   db.prepare("INSERT OR IGNORE INTO hospitals (id, name, city, status, created_at) VALUES ('hos-demo-1', 'CityCare Hospital (demo)', 'Bhopal', 'active', ?)").run(now);
@@ -337,9 +340,6 @@ function ensureDemoHospital() {
     VALUES ('usr-insurer-1', 'claims@insurer.demo.swasthya.in', NULL, ?, 'Claims Desk', 'insurer', 'en', 0, 1, 'active', ?, 'ins-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);
   db.prepare(`INSERT OR IGNORE INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
     VALUES ('usr-hospital-1', 'desk@citycare.demo.swasthya.in', NULL, ?, 'Front Desk', 'hospital', 'en', 0, 1, 'active', ?, 'hos-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);
-  // Heal demo staff whose hospital_id was nulled by a users-table rebuild on an already-migrated DB.
-  db.prepare("UPDATE users SET hospital_id = 'hos-demo-1' WHERE id = 'usr-hospital-1' AND hospital_id IS NULL").run();
-  db.prepare("UPDATE users SET hospital_id = 'ins-demo-1' WHERE id = 'usr-insurer-1' AND hospital_id IS NULL").run();
 }
 
 export function seedDatabaseIfEmpty() {

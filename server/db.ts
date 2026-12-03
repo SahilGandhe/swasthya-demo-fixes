@@ -261,16 +261,21 @@ export function runMigrations() {
       });
     colDefs.push('hospital_id TEXT REFERENCES hospitals(id)');
     const keepCols = (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name).filter((c) => c !== 'hospital_id');
+    db.exec('PRAGMA foreign_keys = OFF');
     db.exec('BEGIN');
     try {
       db.exec(`CREATE TABLE users_new (${colDefs.join(', ')})`);
       db.exec(`INSERT INTO users_new (${keepCols.join(',')}) SELECT ${keepCols.join(',')} FROM users`);
       db.exec('DROP TABLE users');
       db.exec('ALTER TABLE users_new RENAME TO users');
+      const bad = db.prepare('PRAGMA foreign_key_check').all();
+      if (bad.length) throw new Error('users table rebuild left broken references');
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
       throw e;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON');
     }
   }
 

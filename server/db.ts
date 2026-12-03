@@ -329,7 +329,7 @@ function ensureDemoHospital() {
   if (!demoPatient) return;
   if (db.prepare("SELECT id FROM hospitals WHERE id = 'ins-demo-1'").get()) return;
   const now = new Date().toISOString();
-  db.prepare("INSERT INTO hospitals (id, name, city, status, created_at) VALUES ('hos-demo-1', 'CityCare Hospital (demo)', 'Bhopal', 'active', ?)").run(now);
+  db.prepare("INSERT OR IGNORE INTO hospitals (id, name, city, status, created_at) VALUES ('hos-demo-1', 'CityCare Hospital (demo)', 'Bhopal', 'active', ?)").run(now);
   db.prepare("INSERT OR IGNORE INTO hospitals (id, name, city, status, created_at, org_type) VALUES ('ins-demo-1', 'Sample Health Insurance (demo)', 'Mumbai', 'active', ?, 'insurer')").run(now);
   db.prepare(`INSERT OR IGNORE INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
     VALUES ('usr-insurer-1', 'claims@insurer.demo.swasthya.in', NULL, ?, 'Claims Desk', 'insurer', 'en', 0, 1, 'active', ?, 'ins-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);

@@ -30,8 +30,11 @@ const enabled = !!(CF_ACCOUNT_ID && CF_KV_NAMESPACE_ID && CF_API_TOKEN && (PERSI
 const log = (...a) => console.log('[persist]', ...a);
 
 const kvUrl = (k) => `${KV_BASE}/accounts/${CF_ACCOUNT_ID}/storage/kv/namespaces/${CF_KV_NAMESPACE_ID}/values/${encodeURIComponent(k)}`;
-async function kvGet(k) {
-  const r = await fetch(kvUrl(k), { headers: { Authorization: `Bearer ${CF_API_TOKEN}` } });
+async function kvGet(k, bust = false) {
+  // The KV REST read edge caches values (incl. 404s) for up to ~60s. During boot restore a
+  // stale read can point at a just-rotated generation, so cache-bust every restore read.
+  const url = bust ? `${kvUrl(k)}?_=${Date.now()}-${Math.random().toString(36).slice(2)}` : kvUrl(k);
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${CF_API_TOKEN}` } });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`KV get ${k}: ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
@@ -102,20 +105,20 @@ const decrypt = (b) => {
 
 async function restore() {
   let last;
-  for (let attempt = 1; attempt <= 6; attempt++) {
-    try { return await restoreOnce(); } catch (e) { last = e; log(`restore attempt ${attempt} failed: ${e.message}; retrying`); await new Promise(r => setTimeout(r, 3000)); }
+  for (let attempt = 1; attempt <= 10; attempt++) {
+    try { return await restoreOnce(); } catch (e) { last = e; log(`restore attempt ${attempt} failed: ${e.message}; retrying`); await new Promise(r => setTimeout(r, 8000)); }
   }
   throw last;
 }
 
 async function restoreOnce() {
   if (fs.existsSync(path.join(DATA, 'swasthya.db'))) { log('database already present, skipping restore'); return; }
-  const ptrBuf = await kvGet('latest');
+  const ptrBuf = await kvGet('latest', true);
   if (!ptrBuf) { log('no snapshot found, starting fresh (first deploy)'); return; }
   const ptr = JSON.parse(ptrBuf.toString());
   const parts = [];
   for (let i = 0; i < ptr.chunks; i++) {
-    const c = await kvGet(`snap:${ptr.gen}:${i}`);
+    const c = await kvGet(`snap:${ptr.gen}:${i}`, true);
     if (!c) throw new Error(`snapshot chunk ${i} missing`);
     parts.push(c);
   }

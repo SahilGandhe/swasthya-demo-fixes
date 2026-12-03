@@ -308,9 +308,22 @@ function insertAdmin(email: string, password: string, now: string) {
     .run(email, bcrypt.hashSync(password, 12), now);
 }
 
+// Synthetic demo hospital for the hospital desk. Added only where the demo patients exist (never on real-data
+// deployments) and only once, so it also appears on a database that was seeded before hospitals existed.
+function ensureDemoHospital() {
+  if (process.env.SEED_DEMO_DATA === 'off') return;
+  const demoPatient = db.prepare("SELECT id FROM users WHERE email = 'aarav.sharma@demo.swasthya.in'").get();
+  if (!demoPatient) return;
+  if (db.prepare("SELECT id FROM hospitals WHERE id = 'hos-demo-1'").get()) return;
+  const now = new Date().toISOString();
+  db.prepare("INSERT INTO hospitals (id, name, city, status, created_at) VALUES ('hos-demo-1', 'CityCare Hospital (demo)', 'Bhopal', 'active', ?)").run(now);
+  db.prepare(`INSERT OR IGNORE INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
+    VALUES ('usr-hospital-1', 'desk@citycare.demo.swasthya.in', NULL, ?, 'Front Desk', 'hospital', 'en', 0, 1, 'active', ?, 'hos-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);
+}
+
 export function seedDatabaseIfEmpty() {
   const countRow = db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number };
-  if (countRow.c > 0) return;
+  if (countRow.c > 0) { ensureDemoHospital(); return; }
   // SEED_DEMO_DATA=off: start empty (only the administrator from the environment). Use this for real data.
   if (process.env.SEED_DEMO_DATA === 'off') { seedAdminFromEnv(new Date().toISOString()); return; }
 
@@ -326,10 +339,7 @@ export function seedDatabaseIfEmpty() {
   insertUser.run('usr-patient-1', 'aarav.sharma@demo.swasthya.in', '+919820112233', demoPassHash, 'Aarav Sharma', 'patient', 'en', 0, 1, now);
   insertUser.run('usr-patient-2', 'kamla.devi@demo.swasthya.in', '+919415009988', demoPassHash, 'Kamla Devi', 'patient', 'en', 0, 1, now);
   seedAdminFromEnv(now);
-  // Demo hospital (synthetic) so the hospital desk can be shown. Same public demo password as the patients.
-  db.prepare("INSERT INTO hospitals (id, name, city, status, created_at) VALUES ('hos-demo-1', 'CityCare Hospital (demo)', 'Bhopal', 'active', ?)").run(now);
-  db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
-    VALUES ('usr-hospital-1', 'desk@citycare.demo.swasthya.in', NULL, ?, 'Front Desk', 'hospital', 'en', 0, 1, 'active', ?, 'hos-demo-1')`).run(demoPassHash, now);
+  ensureDemoHospital();
 
   // 4. Patients & Health IDs
   db.prepare(`

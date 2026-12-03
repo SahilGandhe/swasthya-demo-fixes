@@ -268,7 +268,9 @@ export function runMigrations() {
         return `${c.name} ${c.type || 'TEXT'}${c.pk ? ' PRIMARY KEY' : ''}${unique}${c.notnull && !c.pk ? ' NOT NULL' : ''}${dflt}`;
       });
     colDefs.push('hospital_id TEXT REFERENCES hospitals(id)');
-    const keepCols = (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name).filter((c) => c !== 'hospital_id');
+    // Keep hospital_id in the data copy when the old table already has it (a v1-migrated DB),
+    // otherwise hospital/insurer staff lose their organisation link on the rebuild.
+    const keepCols = (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name);
     db.exec('PRAGMA foreign_keys = OFF');
     db.exec('BEGIN');
     try {
@@ -335,6 +337,9 @@ function ensureDemoHospital() {
     VALUES ('usr-insurer-1', 'claims@insurer.demo.swasthya.in', NULL, ?, 'Claims Desk', 'insurer', 'en', 0, 1, 'active', ?, 'ins-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);
   db.prepare(`INSERT OR IGNORE INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
     VALUES ('usr-hospital-1', 'desk@citycare.demo.swasthya.in', NULL, ?, 'Front Desk', 'hospital', 'en', 0, 1, 'active', ?, 'hos-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);
+  // Heal demo staff whose hospital_id was nulled by a users-table rebuild on an already-migrated DB.
+  db.prepare("UPDATE users SET hospital_id = 'hos-demo-1' WHERE id = 'usr-hospital-1' AND hospital_id IS NULL").run();
+  db.prepare("UPDATE users SET hospital_id = 'ins-demo-1' WHERE id = 'usr-insurer-1' AND hospital_id IS NULL").run();
 }
 
 export function seedDatabaseIfEmpty() {

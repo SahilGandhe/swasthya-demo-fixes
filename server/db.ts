@@ -326,6 +326,10 @@ export function seedDatabaseIfEmpty() {
   insertUser.run('usr-patient-1', 'aarav.sharma@demo.swasthya.in', '+919820112233', demoPassHash, 'Aarav Sharma', 'patient', 'en', 0, 1, now);
   insertUser.run('usr-patient-2', 'kamla.devi@demo.swasthya.in', '+919415009988', demoPassHash, 'Kamla Devi', 'patient', 'en', 0, 1, now);
   seedAdminFromEnv(now);
+  // Demo hospital (synthetic) so the hospital desk can be shown. Same public demo password as the patients.
+  db.prepare("INSERT INTO hospitals (id, name, city, status, created_at) VALUES ('hos-demo-1', 'CityCare Hospital (demo)', 'Bhopal', 'active', ?)").run(now);
+  db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
+    VALUES ('usr-hospital-1', 'desk@citycare.demo.swasthya.in', NULL, ?, 'Front Desk', 'hospital', 'en', 0, 1, 'active', ?, 'hos-demo-1')`).run(demoPassHash, now);
 
   // 4. Patients & Health IDs
   db.prepare(`

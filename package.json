@@ -13,7 +13,7 @@
     "test:email": "node scripts/email-provider-tests.mjs",
     "test:sharing": "node scripts/sharing-tests.mjs",
     "test:app": "node scripts/app-tests.mjs",
-    "test": "node scripts/app-tests.mjs && node scripts/sharing-tests.mjs"
+    "test": "node scripts/app-tests.mjs && node scripts/sharing-tests.mjs && node scripts/hospital-tests.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",

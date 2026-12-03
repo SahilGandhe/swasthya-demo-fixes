@@ -5,7 +5,7 @@ import { apiFetch } from '../lib/api';
 import { useAuthStore, type AuthUser, type UserRole } from '../store/useAuthStore';
 import { BrandLogo } from '../components/BrandLogo';
 
-const ROLE_HOME: Record<UserRole, string> = { patient: '/patient', super_admin: '/super-admin' };
+const ROLE_HOME: Record<UserRole, string> = { patient: '/patient', super_admin: '/super-admin', hospital: '/hospital' };
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
@@ -20,7 +20,7 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [login, setLogin] = useState({ identifier: '', password: '', totp: '' });
-  const [reg, setReg] = useState({ full_name: '', email: '', phone: '', password: '', date_of_birth: '', gender: 'Prefer not to say', blood_group: 'Unknown' });
+  const [reg, setReg] = useState({ full_name: '', email: '', phone: '', password: '', date_of_birth: '', gender: 'Prefer not to say', blood_group: 'Unknown', govt_id_type: 'aadhaar', govt_id_number: '', id_consent: false });
 
   const finish = (token: string, user: AuthUser) => { setAuth(token, user); navigate(ROLE_HOME[user.role]); };
 
@@ -59,6 +59,17 @@ export const LoginPage: React.FC = () => {
     try {
       const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/demo-login', {
         method: 'POST', body: JSON.stringify({ role: 'patient', email: 'aarav.sharma@demo.swasthya.in' }),
+      });
+      finish(res.token, res.user);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Demo is not available.'); }
+    finally { setBusy(false); }
+  };
+
+  const demoHospital = async () => {
+    setBusy(true); setError(null);
+    try {
+      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/demo-login', {
+        method: 'POST', body: JSON.stringify({ role: 'hospital', email: 'desk@citycare.demo.swasthya.in' }),
       });
       finish(res.token, res.user);
     } catch (err) { setError(err instanceof Error ? err.message : 'Demo is not available.'); }
@@ -118,6 +129,17 @@ export const LoginPage: React.FC = () => {
                   <div className="col-span-3 sm:col-span-1"><label htmlFor="r-b" className={labelCls}>Blood group</label>
                     <select id="r-b" className={inputCls} value={reg.blood_group} onChange={(e) => setReg({ ...reg, blood_group: e.target.value })}>{BLOOD.map((b) => <option key={b}>{b}</option>)}</select></div>
                 </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
+                  <p className="text-xs font-semibold text-[#123047]">One government ID is needed to create a profile</p>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="col-span-3 sm:col-span-1"><label htmlFor="r-it" className={labelCls}>ID type</label>
+                      <select id="r-it" className={inputCls} value={reg.govt_id_type} onChange={(e) => setReg({ ...reg, govt_id_type: e.target.value })}><option value="aadhaar">Aadhaar</option><option value="pan">PAN</option></select></div>
+                    <div className="col-span-3 sm:col-span-2"><label htmlFor="r-in" className={labelCls}>{reg.govt_id_type === 'aadhaar' ? 'Aadhaar number (12 digits)' : 'PAN (like ABCDE1234F)'}</label>
+                      <input id="r-in" className={inputCls} inputMode={reg.govt_id_type === 'aadhaar' ? 'numeric' : 'text'} autoComplete="off" value={reg.govt_id_number} onChange={(e) => setReg({ ...reg, govt_id_number: e.target.value })} required maxLength={20} /></div>
+                  </div>
+                  <label className="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" className="mt-0.5" checked={reg.id_consent} onChange={(e) => setReg({ ...reg, id_consent: e.target.checked })} required />
+                    <span>I agree to use this ID only to make sure I have one profile. SWASTHYA keeps only the last 4 digits and a one-way code, never the full number.</span></label>
+                </div>
                 <p className="text-xs text-slate-500">By creating an account you agree to the <Link to="/terms" className="underline">terms</Link> and <Link to="/privacy-policy" className="underline">privacy policy</Link>.</p>
                 {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
                 <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] py-3 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Create account</button>
@@ -128,7 +150,12 @@ export const LoginPage: React.FC = () => {
           <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white/60 p-4">
             <p className="text-sm font-semibold text-[#123047]">Just looking?</p>
             <p className="mt-1 text-xs text-slate-600">Open a demo account with made-up records. No sign-up needed.</p>
-            <button onClick={demo} disabled={busy} className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open demo</button>
+            <button onClick={demo} disabled={busy} className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open patient demo</button>
+            <button onClick={demoHospital} disabled={busy} className="mt-3 ml-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open hospital demo</button>
+          </div>
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <Link to="/claim" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C]"><span className="font-semibold text-[#123047]">A hospital made my profile</span><br /><span className="text-slate-600">Claim it with your Health ID.</span></Link>
+            <Link to="/hospital/register" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C]"><span className="font-semibold text-[#123047]">I am a hospital</span><br /><span className="text-slate-600">Register your hospital.</span></Link>
           </div>
           <p className="mt-4 flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="w-4 h-4 shrink-0 text-[#087F8C]" /> Your records are encrypted and shared only through QR sessions you create.</p>
         </div>

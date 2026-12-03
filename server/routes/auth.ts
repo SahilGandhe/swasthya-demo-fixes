@@ -281,7 +281,7 @@ router.post('/login', rateLimit(30, 60_000), async (req, res) => {
 // Passwordless demo sign-in for synthetic demo profiles.
 // Patient accounts only. The administrator account can never be signed into without credentials.
 // Set DEMO_LOGIN=off to disable it entirely (recommended for production).
-const DEMO_LOGIN_ROLES = process.env.DEMO_LOGIN === 'off' ? [] : ['patient'];
+const DEMO_LOGIN_ROLES = process.env.DEMO_LOGIN === 'off' ? [] : ['patient', 'hospital'];
 
 router.post('/demo-login', rateLimit(60, 60_000), (req, res) => {
   const role = String(req.body?.role || 'patient') as UserRole;

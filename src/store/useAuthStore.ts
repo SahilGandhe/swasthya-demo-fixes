@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type UserRole = 'patient' | 'super_admin';
+export type UserRole = 'patient' | 'super_admin' | 'hospital';
 
 export interface AuthUser {
   id: string;

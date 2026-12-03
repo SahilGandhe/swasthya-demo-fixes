@@ -31,6 +31,8 @@ export const VaultPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'vault' | 'timeline'>('vault');
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [loading, setLoading] = useState(true);
+  const [storage, setStorage] = useState<{ used_bytes: number; quota_bytes: number } | null>(null);
+  useEffect(() => { apiFetch<{ used_bytes: number; quota_bytes: number }>('/api/me/storage').then(setStorage).catch(() => {}); }, [documents.length]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [previewDoc, setPreviewDoc] = useState<VaultDocument | null>(null);
@@ -146,6 +148,13 @@ export const VaultPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {storage && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="flex justify-between text-xs text-slate-600"><span>Storage used</span><span>{(storage.used_bytes / 1048576).toFixed(1)} MB of {Math.round(storage.quota_bytes / 1048576)} MB</span></div>
+          <div className="mt-2 h-2 rounded-full bg-slate-100" role="progressbar" aria-valuenow={storage.used_bytes} aria-valuemax={storage.quota_bytes} aria-label="Storage used"><div className="h-2 rounded-full bg-[#087F8C]" style={{ width: `${Math.min(100, (storage.used_bytes / storage.quota_bytes) * 100)}%` }} /></div>
+        </div>
+      )}
 
       {showUpload && (
         <form onSubmit={handleUpload} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">

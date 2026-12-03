@@ -11,7 +11,8 @@ import { PatientDashboard } from './pages/PatientDashboard';
 import { VaultPage } from './pages/VaultPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { HealthCardPage } from './pages/HealthCardPage';
-import { SupportPage } from './pages/SupportPage';
+import { HospitalRegisterPage, HospitalPortal } from './pages/HospitalPages';
+import { ApprovalsPage, ClaimPage } from './pages/ApprovalPages';
 import { SharingPage } from './pages/SharingPage';
 import { AccessViewerPage } from './pages/AccessViewerPage';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
@@ -34,6 +35,7 @@ function NotFoundPage() {
 const ROLE_HOME: Record<UserRole, string> = {
   patient: '/patient',
   super_admin: '/super-admin',
+  hospital: '/hospital',
 };
 
 const ProtectedRoute: React.FC<{ allowedRoles?: UserRole[]; children: React.ReactNode }> = ({
@@ -84,6 +86,8 @@ export default function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/hospital/register" element={<HospitalRegisterPage />} />
+        <Route path="/claim" element={<ClaimPage />} />
         <Route path="/health-access/:token" element={<AccessViewerPage />} />
 
         <Route
@@ -144,10 +148,18 @@ export default function App() {
             }
           />
           <Route
-            path="/support"
+            path="/approvals"
             element={
               <ProtectedRoute allowedRoles={['patient']}>
-                <SupportPage />
+                <ApprovalsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hospital"
+            element={
+              <ProtectedRoute allowedRoles={['hospital']}>
+                <HospitalPortal />
               </ProtectedRoute>
             }
           />

@@ -46,3 +46,11 @@ BASE_URL=http://localhost:3000 npm run test:sharing
 ## Docs
 
 See the `docs/` folder: architecture, security, deployment and the list of removed modules.
+
+## Hospital and approval model (refocus branch)
+- Patients upload their own records. Hospitals register, create a profile for a new patient at the desk (free, consent recorded), and upload reports with the patient's SW- Health ID.
+- A profile needs one government ID (Aadhaar or PAN). Only the last 4 digits and a one-way keyed hash are stored. This is not Aadhaar e-KYC and nothing is verified against UIDAI.
+- A hospital sees only what it uploaded. Anything wider needs a request that the patient approves (and can take back) on the Approvals page.
+- Hospital-made profiles are claimed by the patient with Health ID + date of birth.
+- Storage is a flat 250 MB per patient (PATIENT_QUOTA_BYTES). Files are encrypted at rest. There is no compression claim.
+- Not built: insurer access. Support tickets UI was removed.

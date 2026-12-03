@@ -14,13 +14,14 @@ import { normalizeGovtId, govtIdHash, last4, type GovtIdType } from '../services
 import { detectFileType, SERVABLE_MIME } from '../services/fileTypes.ts';
 import { encryptBufferToFile } from '../services/documentCrypto.ts';
 import { StreamScanner } from '../services/scanner.ts';
+import { storageFor } from '../services/compression.ts';
 import { auditEvent } from '../services/auditChain.ts';
 
 const router = Router();
 const hospitalOnly = [requireAuth, requireRole('hospital')] as const;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
-const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 250 * 1024 * 1024);
+const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 1024 * 1024 * 1024);
 
 function myHospital(req: AuthedRequest): { id: string; name: string; city: string; status: string } | null {
   const hid = req.user!.hospital_id;
@@ -32,7 +33,7 @@ function myHospital(req: AuthedRequest): { id: string; name: string; city: strin
 function findPatientByHealthId(healthId: string) {
   const hid = healthId.trim().toUpperCase();
   return db.prepare(`
-    SELECT p.id AS patient_id, p.user_id, p.date_of_birth, p.gender, p.blood_group, p.claimed, p.govt_id_type, p.govt_id_last4,
+    SELECT p.id AS patient_id, p.user_id, p.date_of_birth, p.gender, p.blood_group, p.claimed, p.profile_status, p.govt_id_type, p.govt_id_last4,
            u.full_name, u.email, phi.health_id
     FROM patient_health_ids phi
     JOIN patients p ON p.id = phi.patient_id
@@ -103,6 +104,7 @@ router.get('/patient/:healthId', ...hospitalOnly, (req: AuthedRequest, res) => {
     gender: p.gender,
     blood_group: p.blood_group,
     claimed: !!p.claimed,
+    profile_status: p.profile_status,
     govt_id_on_file: p.govt_id_type ? `${p.govt_id_type === 'aadhaar' ? 'Aadhaar' : 'PAN'} ****${p.govt_id_last4}` : null,
     access: status,
     my_uploads: myDocs,
@@ -149,10 +151,10 @@ router.post('/patients', ...hospitalOnly, rateLimit(30, 60_000), (req: AuthedReq
       VALUES (?, NULL, NULL, ?, ?, 'patient', 'en', 0, 0, 'unclaimed', ?)`)
       .run(userId, `!unclaimed:${crypto.randomBytes(24).toString('hex')}`, d.full_name.trim(), now);
     db.prepare(`INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, jurisdiction, created_at,
-        govt_id_type, govt_id_last4, govt_id_hash, created_by, consent_confirmed_at, claimed)
-      VALUES (?, ?, ?, ?, ?, 1, 'IN', ?, ?, ?, ?, 'hospital', ?, 0)`)
+        govt_id_type, govt_id_last4, govt_id_hash, created_by, consent_confirmed_at, claimed, profile_status, profile_requested_at)
+      VALUES (?, ?, ?, ?, ?, 1, 'IN', ?, ?, ?, ?, 'hospital', ?, 0, ?, ?)`)
       .run(patientId, userId, d.date_of_birth, d.gender, d.blood_group, now,
-        d.govt_id_type, last4(normalized), hash, now);
+        d.govt_id_type, last4(normalized), hash, now, process.env.PROFILE_APPROVAL === 'off' ? 'approved' : 'pending', now);
     db.prepare(`INSERT INTO patient_health_ids (id, patient_id, health_id, qr_token_secret, status, issued_at)
       VALUES (?, ?, ?, ?, 'active', ?)`)
       .run(`hid-${crypto.randomUUID()}`, patientId, healthId, crypto.randomBytes(16).toString('hex'), now);
@@ -176,9 +178,10 @@ router.post('/upload', ...hospitalOnly, rateLimit(30, 60_000), upload.single('fi
   if (!p) return res.status(404).json({ error: 'No SWASTHYA profile found for this Health ID.' });
   if (!req.file) return res.status(400).json({ error: 'Attach the report file (PDF, PNG or JPG).' });
 
-  const used = (db.prepare('SELECT COALESCE(SUM(file_size_bytes),0) AS b FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL').get(p.patient_id) as { b: number }).b;
+  if (p.profile_status !== 'approved') return res.status(409).json({ code: 'profile_pending', error: 'This profile is waiting for review (usually within 24 hours). You can upload once it is approved.' });
+  const used = storageFor(p.patient_id).used_bytes;
   if (used + req.file.size > PATIENT_QUOTA) {
-    return res.status(413).json({ error: `This upload would cross the patient's storage limit (${Math.round(PATIENT_QUOTA / 1024 / 1024)} MB).` });
+    return res.status(413).json({ error: `This upload would cross the patient's storage limit (${(PATIENT_QUOTA / 1024 ** 3).toFixed(1)} GB).` });
   }
   const detected = detectFileType(req.file.buffer);
   if (!detected || !SERVABLE_MIME.has(detected.mime)) {
@@ -222,6 +225,7 @@ router.post('/access-requests', ...hospitalOnly, rateLimit(20, 60_000), (req: Au
   if (!health_id) return res.status(400).json({ error: 'health_id is required.' });
   const p = findPatientByHealthId(health_id);
   if (!p) return res.status(404).json({ error: 'No SWASTHYA profile found for this Health ID.' });
+  if (p.profile_status !== 'approved') return res.status(409).json({ code: 'profile_pending', error: 'This profile is waiting for review (usually within 24 hours).' });
   const h = myHospital(req)!;
   const existing = db.prepare(
     "SELECT id, status FROM access_requests WHERE hospital_id = ? AND patient_id = ? AND status IN ('pending','approved')"

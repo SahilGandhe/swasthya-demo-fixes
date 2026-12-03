@@ -8,7 +8,7 @@ import { BrandLogo } from '../components/BrandLogo';
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
 
-interface Req { id: string; status: string; created_at: string; decided_at: string | null; hospital_name: string; hospital_city: string }
+interface Req { id: string; status: string; created_at: string; decided_at: string | null; hospital_name: string; hospital_city: string; org_type?: string }
 
 export const ApprovalsPage: React.FC = () => {
   const { pushToast } = useAuthStore();
@@ -23,7 +23,7 @@ export const ApprovalsPage: React.FC = () => {
   const by = (s: string) => (rows ?? []).filter((r) => r.status === s);
   const card = (r: Req, actions: React.ReactNode) => (
     <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-      <div><p className="text-sm font-semibold text-[#123047]">{r.hospital_name}</p><p className="text-xs text-slate-500">{r.hospital_city} · asked on {r.created_at.slice(0, 10)}</p></div>
+      <div><p className="text-sm font-semibold text-[#123047]">{r.hospital_name}</p><p className="text-xs text-slate-500">{r.org_type === 'insurer' ? 'Insurer · sees your document list only' : 'Hospital'} · {r.hospital_city} · asked on {r.created_at.slice(0, 10)}</p></div>
       <div className="flex gap-2">{actions}</div>
     </li>
   );
@@ -34,7 +34,7 @@ export const ApprovalsPage: React.FC = () => {
     <div className="max-w-2xl space-y-6">
       <div>
         <h1 className="text-xl font-bold text-[#123047]">Approvals</h1>
-        <p className="text-sm text-slate-600">A hospital sees only the reports it added itself. To see your other records, it must ask you and you must approve here. You can take access back at any time.</p>
+        <p className="text-sm text-slate-600">A hospital sees only the reports it added itself. Insurers see nothing. To see more, they must ask you and you must approve here. You can take access back at any time.</p>
       </div>
       {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
       {!rows ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
@@ -43,7 +43,7 @@ export const ApprovalsPage: React.FC = () => {
             <ul className="space-y-2">{by('pending').map((r) => card(r, <>{btn('Approve', () => decide(r.id, 'approved'), true)}{btn('Decline', () => decide(r.id, 'denied'))}</>))}</ul>
             {by('pending').length === 0 && <p className="text-sm text-slate-500">No requests right now.</p>}
           </section>
-          <section><h2 className="mb-2 text-sm font-semibold text-[#123047]">Hospitals with full access ({by('approved').length})</h2>
+          <section><h2 className="mb-2 text-sm font-semibold text-[#123047]">Hospitals and insurers with access ({by('approved').length})</h2>
             <ul className="space-y-2">{by('approved').map((r) => card(r, btn('Take back access', () => decide(r.id, 'revoked'))))}</ul>
             {by('approved').length === 0 && <p className="text-sm text-slate-500">None.</p>}
           </section>

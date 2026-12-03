@@ -24,6 +24,13 @@ const email = `test${Date.now()}@example.com`;
 const reg = { full_name: 'Test Person', email, password: 'Correct-Horse-91', date_of_birth: '1990-04-02', gender: 'Female', blood_group: 'O+', govt_id_type: 'aadhaar', govt_id_number: '234567890123', id_consent: true };
 const r1 = await api('/api/auth/register', { method: 'POST', json: reg });
 check('Registration succeeds', r1.status === 201, r1.status);
+{ // new profiles wait for admin review; approve this one so the rest of the suite can upload
+  const a = await loginRaw('admin@test.local', 'AdminPass-12345!');
+  const pend = await api('/api/admin/profiles', { token: a.token });
+  const row = (pend.data?.profiles || []).find((x) => x.health_id === r1.data?.health_id);
+  check('New profile is pending review', !!row && row.profile_status === 'pending');
+  check('Admin approves it', (await api(`/api/admin/profiles/${row?.patient_id}/decide`, { method: 'POST', token: a.token, json: { decision: 'approved' } })).status === 200);
+}
 check('Health ID has SW-XXXX-XXXX format', /^SW-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(r1.data?.health_id || ''), r1.data?.health_id);
 check('Duplicate email is rejected', (await api('/api/auth/register', { method: 'POST', json: reg })).status === 409);
 check('Missing email is rejected', (await api('/api/auth/register', { method: 'POST', json: { ...reg, email: undefined } })).status === 400);
@@ -118,6 +125,7 @@ if (process.env.SERVER_LOG) {
 {
   const e2 = `del${Date.now()}@example.com`;
   const rr = await api('/api/auth/register', { method: 'POST', json: { ...reg, email: e2, govt_id_number: '987654321098' } });
+  { const a = await loginRaw('admin@test.local', 'AdminPass-12345!'); const row = ((await api('/api/admin/profiles', { token: a.token })).data?.profiles || []).find((x) => x.health_id === rr.data?.health_id); await api(`/api/admin/profiles/${row?.patient_id}/decide`, { method: 'POST', token: a.token, json: { decision: 'approved' } }); }
   const L = await loginRaw(e2, reg.password); const T2 = L.token;
   const sh = await api('/api/sharing', { method: 'POST', token: T2, json: { label: 'Visit', purpose: 'Test', scopes: ['identity'], expires_in_minutes: 60, consent: true } });
   check('Wrong password does not delete and does not sign out', (await api('/api/me/delete-account', { method: 'POST', token: T2, json: { password: 'nope-nope-1' } })).status === 403 && (await api('/api/me/profile', { token: T2 })).status === 200);

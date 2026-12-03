@@ -49,6 +49,22 @@ check('Consent required', (await api('/api/hospital/patients', { method: 'POST',
   full_name: 'X Y', date_of_birth: '1985-06-15', gender: 'Male',
   govt_id_type: 'pan', govt_id_number: PAN, consent_confirmed: false } })).status === 400);
 
+// 2b. New profiles wait for admin review: no uploads until approved
+const adminLogin = await api('/api/auth/login', { method: 'POST', json: { identifier: 'admin@test.local', password: 'AdminPass-12345!' } });
+const A = adminLogin.data?.token;
+const approveByHid = async (hid, decision = 'approved') => {
+  const pend = await api('/api/admin/profiles?status=pending', { token: A });
+  const row = (pend.data?.profiles || []).find((x) => x.health_id === hid);
+  if (!row) return { status: 404 };
+  return api(`/api/admin/profiles/${row.patient_id}/decide`, { method: 'POST', token: A, json: { decision } });
+};
+const pdf0 = Buffer.from('%PDF-1.4 early upload %%EOF');
+const f0 = new FormData(); f0.append('health_id', HID); f0.append('title', 'Too early'); f0.append('category', 'lab_report'); f0.append('file', new Blob([pdf0], { type: 'application/pdf' }), 'x.pdf');
+check('New profile starts pending: hospital upload blocked', (await api('/api/hospital/upload', { method: 'POST', token: H, form: f0 })).status === 409);
+check('Pending profile is listed for admin', ((await api('/api/admin/profiles', { token: A })).data?.profiles || []).some((x) => x.health_id === HID));
+check('Hospital cannot approve profiles', (await api('/api/admin/profiles/x/decide', { method: 'POST', token: H, json: { decision: 'approved' } })).status === 403);
+check('Admin approves the profile', (await approveByHid(HID)).status === 200);
+
 // 3. Hospital uploads a report
 const pdf = Buffer.from('%PDF-1.4 fake report content for scoping test %%EOF');
 const form = new FormData();
@@ -76,6 +92,8 @@ check('Patient self-registers with PAN', self.status === 201 && /^SW-/.test(self
 
 // hospital views the self-registered patient: zero documents (nothing uploaded by this hospital)
 const view2 = await api(`/api/hospital/patient/${self.data.health_id}`, { token: H });
+check('Self-registered profile is pending too', view2.data?.profile_status === 'pending');
+check('Pending patient cannot start an upload', (await api('/api/uploads', { method: 'POST', token: self.data.token, json: { patient_id: 'x', title: 't', category: 'lab_report', filename: 'a.pdf', size: 10 } })).status === 403);
 check('Other patient visible but no documents without approval',
   view2.status === 200 && view2.data?.my_uploads?.length === 0 && (view2.data?.all_documents || []).length === 0);
 
@@ -106,12 +124,48 @@ check('After revoke: back to own uploads only', view4.data?.access === 'own_only
 
 // 6. Patient storage usage endpoint honest numbers
 const stor = await api('/api/me/storage', { token: P });
-check('Storage usage reported', stor.status === 200 && stor.data?.quota_bytes === 250 * 1024 * 1024 && stor.data?.used_bytes > 0);
+check('Storage usage reported', stor.status === 200 && stor.data?.quota_bytes === 1024 ** 3 && stor.data?.used_bytes > 0);
+
+// 6b. Idle compression: lossless, real saving, exact bytes back
+const text = 'Haemoglobin 13.5 g/dL, WBC 6.2, platelets 250. '.repeat(8000);
+const bigPdf = Buffer.from('%PDF-1.4\n' + text + '\n%%EOF');
+const fc = new FormData(); fc.append('health_id', HID); fc.append('title', 'Big text report'); fc.append('category', 'lab_report'); fc.append('file', new Blob([bigPdf], { type: 'application/pdf' }), 'big.pdf');
+check('Compressible report uploads', (await api('/api/hospital/upload', { method: 'POST', token: H, form: fc })).status === 201);
+const before = (await api('/api/me/storage', { token: P })).data;
+const comp = await api('/api/admin/compress-idle', { method: 'POST', token: A, json: { idle_days: 0 } });
+check('Compression run reports a real saving', comp.status === 200 && comp.data?.compressed >= 1 && comp.data?.saved_bytes > 100000);
+const after = (await api('/api/me/storage', { token: P })).data;
+check('Storage shows less space used, original size unchanged', after.used_bytes < before.used_bytes && after.original_bytes === before.original_bytes && after.saved_bytes > 100000);
+const pid = (await api('/api/auth/me', { token: P })).data?.patient?.id;
+const docs = (await api(`/api/records?patient_id=${pid}`, { token: P })).data?.documents || [];
+const big = docs.find((d) => d.title === 'Big text report');
+const got = big ? Buffer.from(await (await fetch(BASE + big.signed_preview_url)).arrayBuffer()) : Buffer.alloc(0);
+check('Compressed document comes back byte-for-byte identical', got.equals(bigPdf));
+
+// 6c. Insurer: asks, patient approves per request, read-only list
+const ins = await api('/api/insurer/register', { method: 'POST', json: { insurer_name: `Test Insurance ${uniq}`, city: 'Pune', staff_name: 'Claims One', email: `ins-${uniq}@test.local`, password: 'Insurer-Pass-91' } });
+check('Insurer registers', ins.status === 201);
+const I = (await api('/api/auth/login', { method: 'POST', json: { identifier: `ins-${uniq}@test.local`, password: 'Insurer-Pass-91' } })).data?.token;
+const iv1 = await api(`/api/insurer/patient/${HID}`, { token: I });
+check('Insurer sees no documents before approval', iv1.status === 200 && iv1.data?.access === 'none' && iv1.data?.documents.length === 0);
+check('Insurer cannot use hospital APIs', (await api('/api/hospital/me', { token: I })).status === 403);
+check('Hospital cannot use insurer APIs', (await api('/api/insurer/me', { token: H })).status === 403);
+check('Insurer requests access', (await api('/api/insurer/access-requests', { method: 'POST', token: I, json: { health_id: HID } })).status === 201);
+const il = (await api('/api/me/access-requests', { token: P })).data?.requests || [];
+const insReq = il.find((r) => r.org_type === 'insurer' && r.status === 'pending');
+check('Patient sees insurer request labelled as insurer', !!insReq);
+check('Patient approves insurer', (await api(`/api/me/access-requests/${insReq.id}/decide`, { method: 'POST', token: P, json: { decision: 'approved' } })).status === 200);
+const iv2 = await api(`/api/insurer/patient/${HID}`, { token: I });
+check('Insurer sees document list after approval', iv2.data?.access === 'approved' && iv2.data?.documents.length >= 2);
+check('Insurer upload is not possible', (await api('/api/hospital/upload', { method: 'POST', token: I, form: new FormData() })).status === 403);
+check('Patient revokes insurer', (await api(`/api/me/access-requests/${insReq.id}/decide`, { method: 'POST', token: P, json: { decision: 'revoked' } })).status === 200);
+check('Insurer blind again after revoke', (await api(`/api/insurer/patient/${HID}`, { token: I })).data?.documents.length === 0);
 
 // 7. Role walls
 check('Hospital cannot use patient APIs', (await api('/api/me/profile', { token: H })).status === 403);
 check('Patient cannot use hospital APIs', (await api('/api/hospital/me', { token: P })).status === 403);
-check('Admin sees hospitals', (await api('/api/hospital/register', { method: 'POST', json: {} })).status === 400);
+check('Hospital register validates input', (await api('/api/hospital/register', { method: 'POST', json: {} })).status === 400);
+check('Admin sees hospitals and insurers', ((await api('/api/admin/hospitals', { token: A })).data?.hospitals || []).some((h) => h.org_type === 'insurer'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

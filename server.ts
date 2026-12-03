@@ -17,6 +17,8 @@ import adminRoutes from './server/routes/admin.ts';
 import { patientRouter as sharingRoutes, accessRouter as accessRoutes } from './server/routes/sharing.ts';
 import publicRoutes from './server/routes/public.ts';
 import hospitalRoutes from './server/routes/hospital.ts';
+import { compressIdleDocuments } from './server/services/compression.ts';
+import insurerRoutes from './server/routes/insurer.ts';
 import meRoutes from './server/routes/me.ts';
 
 // A failed background task (for example a document-processing worker) must never take the whole
@@ -37,6 +39,10 @@ async function startServer() {
   seedDatabaseIfEmpty();
   registerUploadJobs();
   await encryptLegacyDocuments();
+  // Idle-file compression: once a day, plus shortly after start.
+  const runCompression = () => compressIdleDocuments().then((r) => { if (r.compressed) console.log(`[storage] compressed ${r.compressed} idle file(s), saved ${r.saved_bytes} bytes`); }).catch(() => {});
+  setTimeout(runCompression, 120_000).unref();
+  setInterval(runCompression, 24 * 3600_000).unref();
   startWorker();
 
   const app = express();
@@ -141,6 +147,7 @@ async function startServer() {
   app.use('/api/me', meRoutes);
   app.use('/api/public', publicRoutes);
 app.use('/api/hospital', hospitalRoutes);
+app.use('/api/insurer', insurerRoutes);
 
   // Unknown API routes return JSON instead of falling through to the HTML app shell.
   app.use('/api', (_req, res) => {

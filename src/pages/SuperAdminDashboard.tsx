@@ -3,8 +3,8 @@ import { Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 
-type Tab = 'overview' | 'users' | 'sessions' | 'logs' | 'hospitals' | 'system';
-const TABS: Array<[Tab, string]> = [['overview', 'Overview'], ['users', 'Users'], ['sessions', 'QR sessions'], ['logs', 'Access log'], ['hospitals', 'Hospitals'], ['system', 'System']];
+type Tab = 'overview' | 'users' | 'sessions' | 'logs' | 'profiles' | 'hospitals' | 'support' | 'system';
+const TABS: Array<[Tab, string]> = [['overview', 'Overview'], ['users', 'Users'], ['sessions', 'QR sessions'], ['logs', 'Access log'], ['profiles', 'Profiles'], ['hospitals', 'Hospitals & insurers'], ['support', 'Support'], ['system', 'System']];
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const th = 'px-3 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap';
 const td = 'px-3 py-2.5 text-sm text-slate-800 whitespace-nowrap';
@@ -28,7 +28,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const url = { overview: '/api/admin/overview', users: `/api/admin/users?q=${encodeURIComponent(q)}`, sessions: '/api/admin/sessions', logs: '/api/admin/access-logs', hospitals: '/api/admin/hospitals', system: '/api/admin/system' }[tab];
+    const url = { overview: '/api/admin/overview', users: `/api/admin/users?q=${encodeURIComponent(q)}`, sessions: '/api/admin/sessions', logs: '/api/admin/access-logs', profiles: '/api/admin/profiles', hospitals: '/api/admin/hospitals', support: '/api/admin/support', system: '/api/admin/system' }[tab];
     try { const d = await apiFetch(url); setData(d); setDataTab(tab); } catch (e) { setData(null); setDataTab(null); pushToast('error', e instanceof Error ? e.message : 'Could not load.'); }
     finally { setLoading(false); }
   }, [tab, q, pushToast]);
@@ -88,19 +88,35 @@ export const SuperAdminDashboard: React.FC = () => {
           {data.logs.map((l: any) => (<tr key={l.id}><td className={td}>{fmt(l.accessed_at)}</td><td className={`${td} font-mono`}>{l.health_id ?? '-'}</td><td className={td}>{String(l.event_type).replace(/_/g, ' ')}</td><td className={td}>{String(l.status).replace(/_/g, ' ')}</td></tr>))}
         </Table>)}
 
+      {data && dataTab === tab && tab === 'profiles' && (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500">New profiles wait here. Approving is a manual look at the details given. It is not a government verification.</p>
+          {(data.profiles ?? []).length === 0 && <p className="text-sm text-slate-500">No profiles waiting.</p>}
+          {(data.profiles ?? []).map((r: any) => (
+            <div key={r.patient_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4">
+              <div><p className="text-sm font-semibold text-[#123047]">{r.full_name} <span className="font-mono text-xs text-slate-500">{r.health_id}</span></p><p className="text-xs text-slate-500">DOB {r.date_of_birth} · {r.govt_id_type === 'pan' ? 'PAN' : 'Aadhaar'} ****{r.govt_id_last4} · made by {r.created_by === 'hospital' ? 'a hospital' : 'the patient'} · asked {String(r.profile_requested_at).slice(0, 10)}</p></div>
+              <div className="flex gap-2">
+                <button onClick={() => act(`/api/admin/profiles/${r.patient_id}/decide`, 'POST', { decision: 'approved' }, 'Profile approved.')} className="rounded-lg bg-[#087F8C] px-3 py-1.5 text-xs font-semibold text-white">Approve</button>
+                <button onClick={() => act(`/api/admin/profiles/${r.patient_id}/decide`, 'POST', { decision: 'rejected' }, 'Profile rejected.')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">Reject</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {data && dataTab === tab && tab === 'hospitals' && (
         <div className="space-y-3">
           {(data.hospitals ?? []).length === 0 && <p className="text-sm text-slate-500">No hospitals registered.</p>}
           {(data.hospitals ?? []).map((h: any) => (
             <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4">
-              <div><p className="text-sm font-semibold text-[#123047]">{h.name}</p><p className="text-xs text-slate-500">{h.city} · {h.status} · {h.uploads ?? 0} uploads</p></div>
+              <div><p className="text-sm font-semibold text-[#123047]">{h.name}</p><p className="text-xs text-slate-500">{h.org_type === 'insurer' ? 'Insurer' : 'Hospital'} · {h.city} · {h.status} · {h.uploads ?? 0} uploads</p></div>
               <button onClick={() => act(`/api/admin/hospitals/${h.id}`, 'PATCH', { status: h.status === 'active' ? 'suspended' : 'active' }, 'Hospital updated.')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">{h.status === 'active' ? 'Suspend' : 'Re-activate'}</button>
             </div>
           ))}
         </div>
       )}
 
-      {false && data && dataTab === tab && (tab as string) === 'support' && (
+      {data && dataTab === tab && tab === 'support' && (
         <div className="space-y-3">
           {data.tickets.length === 0 && <p className="text-sm text-slate-500">No support requests.</p>}
           {data.tickets.map((t: any) => (

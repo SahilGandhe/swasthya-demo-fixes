@@ -203,7 +203,7 @@ export const PrivacyPolicyPage: React.FC = () => (
     ['What we store', 'Your account details (name, phone, email), the profile you fill in, the documents you upload, and a record of sharing activity on your account.'],
     ['How we use it', 'Only to run your account and the sharing you ask for. We do not sell your data and we do not show ads.'],
     ['Who can see it', 'Only you, and anyone you give a QR session to, limited to what you chose. Administrators can manage accounts and support requests but cannot read your records.'],
-    ['Your choices', 'You can edit your profile, delete records, revoke sharing at any time, and delete your account yourself from Account Security.'],
+    ['Your choices', 'You can edit your profile, delete records, revoke sharing at any time, and ask for your account to be deleted from the Help & Support page, or delete it yourself from Account Security.'],
     ['Cookies', 'We use one sign-in cookie that is needed to keep you logged in. We do not use advertising cookies.'],
     ['Changes', 'If this policy changes, the updated version will be posted on this page.'],
   ]} />

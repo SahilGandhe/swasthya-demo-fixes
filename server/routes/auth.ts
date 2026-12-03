@@ -100,10 +100,10 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
 
   db.prepare(`
     INSERT INTO patients (id, user_id, date_of_birth, gender, blood_group, has_smartphone, jurisdiction, created_at,
-      govt_id_type, govt_id_last4, govt_id_hash, created_by, consent_confirmed_at, claimed)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'self', ?, 1)
+      govt_id_type, govt_id_last4, govt_id_hash, created_by, consent_confirmed_at, claimed, profile_status, profile_requested_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'self', ?, 1, ?, ?)
   `).run(patientId, userId, data.date_of_birth, data.gender, data.blood_group, data.has_smartphone ? 1 : 0, data.jurisdiction, now,
-    data.govt_id_type, last4(normalizedId), idHash, now);
+    data.govt_id_type, last4(normalizedId), idHash, now, process.env.PROFILE_APPROVAL === 'off' ? 'approved' : 'pending', now);
 
   db.prepare(`
     INSERT INTO patient_health_ids (id, patient_id, health_id, qr_token_secret, status, issued_at)
@@ -281,7 +281,7 @@ router.post('/login', rateLimit(30, 60_000), async (req, res) => {
 // Passwordless demo sign-in for synthetic demo profiles.
 // Patient accounts only. The administrator account can never be signed into without credentials.
 // Set DEMO_LOGIN=off to disable it entirely (recommended for production).
-const DEMO_LOGIN_ROLES = process.env.DEMO_LOGIN === 'off' ? [] : ['patient', 'hospital'];
+const DEMO_LOGIN_ROLES = process.env.DEMO_LOGIN === 'off' ? [] : ['patient', 'hospital', 'insurer'];
 
 router.post('/demo-login', rateLimit(60, 60_000), (req, res) => {
   const role = String(req.body?.role || 'patient') as UserRole;

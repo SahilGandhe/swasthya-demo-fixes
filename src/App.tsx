@@ -11,6 +11,8 @@ import { PatientDashboard } from './pages/PatientDashboard';
 import { VaultPage } from './pages/VaultPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { HealthCardPage } from './pages/HealthCardPage';
+import { SupportPage } from './pages/SupportPage';
+import { InsurerRegisterPage, InsurerPortal } from './pages/InsurerPages';
 import { HospitalRegisterPage, HospitalPortal } from './pages/HospitalPages';
 import { ApprovalsPage, ClaimPage } from './pages/ApprovalPages';
 import { SharingPage } from './pages/SharingPage';
@@ -36,6 +38,7 @@ const ROLE_HOME: Record<UserRole, string> = {
   patient: '/patient',
   super_admin: '/super-admin',
   hospital: '/hospital',
+  insurer: '/insurer',
 };
 
 const ProtectedRoute: React.FC<{ allowedRoles?: UserRole[]; children: React.ReactNode }> = ({
@@ -86,6 +89,7 @@ export default function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/insurer/register" element={<InsurerRegisterPage />} />
         <Route path="/hospital/register" element={<HospitalRegisterPage />} />
         <Route path="/claim" element={<ClaimPage />} />
         <Route path="/health-access/:token" element={<AccessViewerPage />} />
@@ -144,6 +148,22 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['patient']}>
                 <HealthCardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/support"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <SupportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/insurer"
+            element={
+              <ProtectedRoute allowedRoles={['insurer']}>
+                <InsurerPortal />
               </ProtectedRoute>
             }
           />

@@ -6,12 +6,14 @@ import path from 'node:path';
 import multer from 'multer';
 import { Readable } from 'node:stream';
 import { detectFileType, SERVABLE_MIME } from '../services/fileTypes.ts';
-import { encryptBufferToFile, decryptFile } from '../services/documentCrypto.ts';
+import { encryptBufferToFile } from '../services/documentCrypto.ts';
+import { documentStream, touchAccessed } from '../services/compression.ts';
 import { auditEvent } from '../services/auditChain.ts';
 import { StreamScanner } from '../services/scanner.ts';
 import { db, UPLOAD_ROOT } from '../db.ts';
 import {
   requireAuth,
+  requireApprovedProfile,
   verifyPatientAccess,
   isDocumentAllowed,
   isFullCategoryScope,
@@ -107,7 +109,7 @@ router.get('/', requireAuth, (req: AuthedRequest, res) => {
 });
 
 // Upload document with SHA-256 duplicate detection
-router.post('/upload', requireAuth, rateLimit(30, 60_000), upload.single('file'), async (req: AuthedRequest, res) => {
+router.post('/upload', requireAuth, requireApprovedProfile, rateLimit(30, 60_000), upload.single('file'), async (req: AuthedRequest, res) => {
   const { patient_id, title, category, facility_name, document_date, notes } = req.body as {
     patient_id: string;
     title: string;
@@ -312,7 +314,8 @@ router.get('/:docId/content', rateLimit(120, 60_000), (req, res) => {
       // Decrypt on the fly, one verified chunk at a time. A tampered or truncated file aborts the
       // response instead of delivering unauthenticated bytes.
       res.setHeader('Content-Length', String(doc.file_size_bytes));
-      const src = Readable.from(decryptFile(doc.id, resolved, doc.wrapped_dek, doc.kek_id));
+      touchAccessed(doc.id);
+      const src = documentStream(doc as any, resolved);
       src.on('error', () => {
         auditEvent({ actor: tokenUser.id, action: 'DECRYPT_FAILED', subject: doc.id, ip: req.ip });
         res.destroy();

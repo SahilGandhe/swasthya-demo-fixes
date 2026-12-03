@@ -7,8 +7,8 @@ import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { db, UPLOAD_ROOT } from '../db.ts';
-import { requireAuth, rateLimit, type AuthedRequest } from '../middleware/auth.ts';
-import { decryptFile } from '../services/documentCrypto.ts';
+import { requireAuth, requireApprovedProfile, rateLimit, type AuthedRequest } from '../middleware/auth.ts';
+import { documentStream, touchAccessed } from '../services/compression.ts';
 import { auditEvent } from '../services/auditChain.ts';
 import { SERVABLE_MIME } from '../services/fileTypes.ts';
 
@@ -68,7 +68,7 @@ const CreateSchema = z.object({
   consent: z.literal(true),
 });
 
-patientRouter.post('/', requireAuth, rateLimit(20, 60_000), async (req: AuthedRequest, res) => {
+patientRouter.post('/', requireAuth, requireApprovedProfile, rateLimit(20, 60_000), async (req: AuthedRequest, res) => {
   const patient = patientFor(req);
   if (!patient) return res.status(403).json({ error: 'Only patients can create sharing sessions.' });
   const parsed = CreateSchema.safeParse(req.body);
@@ -254,7 +254,7 @@ accessRouter.post('/document', rateLimit(30, 60_000), (req, res) => {
     return res.status(403).json({ error: 'That document was not shared with you.' });
   }
   const doc = db.prepare('SELECT * FROM medical_documents WHERE id = ? AND patient_id = ? AND deleted_at IS NULL').get(docId, s.patient_id) as
-    | { id: string; storage_path: string; mime_type: string; title: string; enc_version: number; wrapped_dek: string | null; kek_id: string | null; file_size_bytes: number } | undefined;
+    | { id: string; storage_path: string; mime_type: string; title: string; compressed: number; enc_version: number; wrapped_dek: string | null; kek_id: string | null; file_size_bytes: number } | undefined;
   if (!doc) return res.status(404).json({ error: 'Document is unavailable.' });
   const resolved = path.resolve(doc.storage_path);
   if (!resolved.startsWith(path.resolve(UPLOAD_ROOT) + path.sep) || !fs.existsSync(resolved)) return res.status(404).json({ error: 'Document file is unavailable.' });
@@ -265,7 +265,8 @@ accessRouter.post('/document', rateLimit(30, 60_000), (req, res) => {
   res.setHeader('Content-Disposition', `inline; filename="${doc.title.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'document'}"`);
   if (doc.enc_version === 1 && doc.wrapped_dek && doc.kek_id) {
     res.setHeader('Content-Length', String(doc.file_size_bytes));
-    const src = Readable.from(decryptFile(doc.id, resolved, doc.wrapped_dek, doc.kek_id));
+    touchAccessed(doc.id);
+    const src = documentStream({ ...doc, compressed: (doc as any).compressed } as any, resolved);
     src.on('error', () => res.destroy());
     return src.pipe(res);
   }

@@ -23,6 +23,8 @@ interface VaultDocument {
   signed_preview_url: string;
 }
 
+const fmtBytes = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
+
 export const VaultPage: React.FC = () => {
   const { i18n } = useTranslation();
   const { activePatientId, pushToast } = useAuthStore();
@@ -31,8 +33,8 @@ export const VaultPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'vault' | 'timeline'>('vault');
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [loading, setLoading] = useState(true);
-  const [storage, setStorage] = useState<{ used_bytes: number; quota_bytes: number } | null>(null);
-  useEffect(() => { apiFetch<{ used_bytes: number; quota_bytes: number }>('/api/me/storage').then(setStorage).catch(() => {}); }, [documents.length]);
+  const [storage, setStorage] = useState<{ used_bytes: number; quota_bytes: number; saved_bytes?: number; compressed_files?: number } | null>(null);
+  useEffect(() => { apiFetch<{ used_bytes: number; quota_bytes: number; saved_bytes?: number; compressed_files?: number }>('/api/me/storage').then(setStorage).catch(() => {}); }, [documents.length]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [previewDoc, setPreviewDoc] = useState<VaultDocument | null>(null);
@@ -151,8 +153,9 @@ export const VaultPage: React.FC = () => {
 
       {storage && (
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="flex justify-between text-xs text-slate-600"><span>Storage used</span><span>{(storage.used_bytes / 1048576).toFixed(1)} MB of {Math.round(storage.quota_bytes / 1048576)} MB</span></div>
+          <div className="flex justify-between text-xs text-slate-600"><span>Storage used</span><span>{fmtBytes(storage.used_bytes)} of {fmtBytes(storage.quota_bytes)}</span></div>
           <div className="mt-2 h-2 rounded-full bg-slate-100" role="progressbar" aria-valuenow={storage.used_bytes} aria-valuemax={storage.quota_bytes} aria-label="Storage used"><div className="h-2 rounded-full bg-[#087F8C]" style={{ width: `${Math.min(100, (storage.used_bytes / storage.quota_bytes) * 100)}%` }} /></div>
+          {!!storage.saved_bytes && storage.saved_bytes > 0 && <p className="mt-2 text-xs text-slate-500">Files you have not opened for a while are compressed without losing anything. This saved {fmtBytes(storage.saved_bytes)} on {storage.compressed_files} file(s).</p>}
         </div>
       )}
 

@@ -10,6 +10,7 @@ import {
   Menu,
   QrCode,
   ShieldCheck,
+  LifeBuoy,
   UserRound,
   Users,
   X,
@@ -19,6 +20,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { useAuthStore, type UserRole } from '../store/useAuthStore';
+import { ProfileBanner } from './ProfileBanner';
 import { BrandLogo } from './BrandLogo';
 
 interface NavItem {
@@ -34,10 +36,12 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/sharing', label: 'QR Access', icon: QrCode, roles: ['patient'] },
   { to: '/health-card', label: 'Health Card', icon: CreditCard, roles: ['patient'] },
   { to: '/profile', label: 'Health Profile', icon: UserRound, roles: ['patient'] },
+  { to: '/support', label: 'Help & Support', icon: LifeBuoy, roles: ['patient'] },
+  { to: '/insurer', label: 'Insurer Desk', icon: Activity, roles: ['insurer'] },
   { to: '/approvals', label: 'Approvals', icon: ShieldCheck, roles: ['patient'] },
   { to: '/hospital', label: 'Hospital Desk', icon: Activity, roles: ['hospital'] },
   { to: '/super-admin', label: 'Admin Panel', icon: Activity, roles: ['super_admin'] },
-  { to: '/account', label: 'Account Security', icon: KeyRound, roles: ['patient', 'super_admin', 'hospital'] },
+  { to: '/account', label: 'Account Security', icon: KeyRound, roles: ['patient', 'super_admin', 'hospital', 'insurer'] },
 ];
 
 export const Layout: React.FC = () => {
@@ -74,7 +78,7 @@ export const Layout: React.FC = () => {
         <div className="px-5 py-4 border-b border-white/10">
           <p className="text-xs font-semibold text-white truncate">{user.full_name}</p>
           <p className="text-[11px] text-slate-300 mt-0.5 capitalize">
-            {user.role === 'super_admin' ? 'Administrator' : user.role === 'hospital' ? 'Hospital' : 'Patient'}
+            {user.role === 'super_admin' ? 'Administrator' : user.role === 'hospital' ? 'Hospital' : user.role === 'insurer' ? 'Insurer' : 'Patient'}
             {ownHealthId ? ` · ${ownHealthId}` : ''}
           </p>
         </div>
@@ -150,6 +154,7 @@ export const Layout: React.FC = () => {
         {/* Main Viewport */}
         <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-[1680px] w-full mx-auto">
           <VerifyBanner />
+          <ProfileBanner />
           <Outlet />
         </main>
       </div>

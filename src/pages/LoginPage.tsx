@@ -5,7 +5,7 @@ import { apiFetch } from '../lib/api';
 import { useAuthStore, type AuthUser, type UserRole } from '../store/useAuthStore';
 import { BrandLogo } from '../components/BrandLogo';
 
-const ROLE_HOME: Record<UserRole, string> = { patient: '/patient', super_admin: '/super-admin', hospital: '/hospital' };
+const ROLE_HOME: Record<UserRole, string> = { patient: '/patient', super_admin: '/super-admin', hospital: '/hospital', insurer: '/insurer' };
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
@@ -48,7 +48,7 @@ export const LoginPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ ...reg, date_of_birth: reg.date_of_birth || undefined }),
       });
-      pushToast('success', `Account created. Your Health ID is ${res.health_id}`);
+      pushToast('success', `Account created. Your Health ID is ${res.health_id}. Your profile is now under review.`);
       finish(res.token, res.user);
     } catch (err) { setError(err instanceof Error ? err.message : 'Registration failed.'); }
     finally { setBusy(false); }
@@ -59,6 +59,17 @@ export const LoginPage: React.FC = () => {
     try {
       const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/demo-login', {
         method: 'POST', body: JSON.stringify({ role: 'patient', email: 'aarav.sharma@demo.swasthya.in' }),
+      });
+      finish(res.token, res.user);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Demo is not available.'); }
+    finally { setBusy(false); }
+  };
+
+  const demoInsurer = async () => {
+    setBusy(true); setError(null);
+    try {
+      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/demo-login', {
+        method: 'POST', body: JSON.stringify({ role: 'insurer', email: 'claims@insurer.demo.swasthya.in' }),
       });
       finish(res.token, res.user);
     } catch (err) { setError(err instanceof Error ? err.message : 'Demo is not available.'); }
@@ -152,10 +163,12 @@ export const LoginPage: React.FC = () => {
             <p className="mt-1 text-xs text-slate-600">Open a demo account with made-up records. No sign-up needed.</p>
             <button onClick={demo} disabled={busy} className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open patient demo</button>
             <button onClick={demoHospital} disabled={busy} className="mt-3 ml-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open hospital demo</button>
+            <button onClick={demoInsurer} disabled={busy} className="mt-3 ml-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open insurer demo</button>
           </div>
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <Link to="/claim" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C]"><span className="font-semibold text-[#123047]">A hospital made my profile</span><br /><span className="text-slate-600">Claim it with your Health ID.</span></Link>
             <Link to="/hospital/register" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C]"><span className="font-semibold text-[#123047]">I am a hospital</span><br /><span className="text-slate-600">Register your hospital.</span></Link>
+            <Link to="/insurer/register" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C] sm:col-span-2"><span className="font-semibold text-[#123047]">I am an insurance company</span><br /><span className="text-slate-600">Register to request access, patient by patient.</span></Link>
           </div>
           <p className="mt-4 flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="w-4 h-4 shrink-0 text-[#087F8C]" /> Your records are encrypted and shared only through QR sessions you create.</p>
         </div>

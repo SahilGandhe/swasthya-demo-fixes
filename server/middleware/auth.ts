@@ -44,7 +44,7 @@ function resolveJwtSecret(): string {
 
 const JWT_SECRET = resolveJwtSecret();
 
-export type UserRole = 'patient' | 'hospital' | 'super_admin';
+export type UserRole = 'patient' | 'hospital' | 'insurer' | 'super_admin';
 
 export interface AuthUser {
   id: string;
@@ -338,4 +338,19 @@ export function verifyPatientAccess(
     allowedDocumentIds: [],
     reason: 'You can only access your own records.',
   };
+}
+
+/** A patient whose profile is still waiting for review cannot upload or share yet. Other roles pass. */
+export function requireApprovedProfile(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (req.user?.role !== 'patient') return next();
+  const row = db.prepare('SELECT profile_status FROM patients WHERE user_id = ?').get(req.user.id) as { profile_status: string } | undefined;
+  if (row && row.profile_status !== 'approved') {
+    return res.status(403).json({
+      code: row.profile_status === 'rejected' ? 'profile_rejected' : 'profile_pending',
+      error: row.profile_status === 'rejected'
+        ? 'Your profile was not approved. Contact support for help.'
+        : 'Your profile is waiting for review (usually within 24 hours). You can upload and share once it is approved.',
+    });
+  }
+  next();
 }

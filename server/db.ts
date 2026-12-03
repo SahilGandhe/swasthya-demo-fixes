@@ -39,7 +39,7 @@ export function runMigrations() {
       phone TEXT UNIQUE,
       password_hash TEXT NOT NULL,
       full_name TEXT NOT NULL,
-      role TEXT NOT NULL CHECK(role IN ('patient','hospital','super_admin')),
+      role TEXT NOT NULL CHECK(role IN ('patient','hospital','insurer','super_admin')),
       preferred_language TEXT NOT NULL DEFAULT 'en',
       mfa_enabled INTEGER NOT NULL DEFAULT 0,
       is_verified INTEGER NOT NULL DEFAULT 1,
@@ -245,16 +245,24 @@ export function runMigrations() {
   addCol('patients', 'govt_id_hash', 'govt_id_hash TEXT');
   addCol('patients', 'created_by', "created_by TEXT NOT NULL DEFAULT 'self'");
   addCol('patients', 'consent_confirmed_at', 'consent_confirmed_at TEXT');
+  addCol('hospitals', 'org_type', "org_type TEXT NOT NULL DEFAULT 'hospital'");
+  addCol('patients', 'profile_status', "profile_status TEXT NOT NULL DEFAULT 'approved'");
+  addCol('patients', 'profile_requested_at', 'profile_requested_at TEXT');
+  addCol('patients', 'profile_reviewed_at', 'profile_reviewed_at TEXT');
+  addCol('medical_documents', 'compressed', 'compressed INTEGER NOT NULL DEFAULT 0');
+  addCol('medical_documents', 'compress_checked', 'compress_checked INTEGER NOT NULL DEFAULT 0');
+  addCol('medical_documents', 'stored_bytes', 'stored_bytes INTEGER');
+  addCol('medical_documents', 'last_accessed_at', 'last_accessed_at TEXT');
   addCol('patients', 'claimed', 'claimed INTEGER NOT NULL DEFAULT 1');
 
   // Older databases have a users CHECK that rejects the hospital role. Rebuild the table when so,
   // preserving every column older migrations added (built from PRAGMA table_info, never a fixed list).
   const usersSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get() as { sql: string }).sql;
-  if (!usersSql.includes("'hospital'")) {
+  if (!usersSql.includes("'insurer'")) {
     const colDefs = (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string; type: string; notnull: number; dflt_value: string | null; pk: number }>)
       .filter((c) => c.name !== 'hospital_id')
       .map((c) => {
-        if (c.name === 'role') return "role TEXT NOT NULL CHECK(role IN ('patient','hospital','super_admin'))";
+        if (c.name === 'role') return "role TEXT NOT NULL CHECK(role IN ('patient','hospital','insurer','super_admin'))";
         const unique = c.name === 'email' || c.name === 'phone' ? ' UNIQUE' : '';
         const dflt = c.dflt_value !== null ? ` DEFAULT ${c.dflt_value}` : '';
         return `${c.name} ${c.type || 'TEXT'}${c.pk ? ' PRIMARY KEY' : ''}${unique}${c.notnull && !c.pk ? ' NOT NULL' : ''}${dflt}`;
@@ -319,9 +327,12 @@ function ensureDemoHospital() {
   if (process.env.SEED_DEMO_DATA === 'off') return;
   const demoPatient = db.prepare("SELECT id FROM users WHERE email = 'aarav.sharma@demo.swasthya.in'").get();
   if (!demoPatient) return;
-  if (db.prepare("SELECT id FROM hospitals WHERE id = 'hos-demo-1'").get()) return;
+  if (db.prepare("SELECT id FROM hospitals WHERE id = 'ins-demo-1'").get()) return;
   const now = new Date().toISOString();
   db.prepare("INSERT INTO hospitals (id, name, city, status, created_at) VALUES ('hos-demo-1', 'CityCare Hospital (demo)', 'Bhopal', 'active', ?)").run(now);
+  db.prepare("INSERT OR IGNORE INTO hospitals (id, name, city, status, created_at, org_type) VALUES ('ins-demo-1', 'Sample Health Insurance (demo)', 'Mumbai', 'active', ?, 'insurer')").run(now);
+  db.prepare(`INSERT OR IGNORE INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
+    VALUES ('usr-insurer-1', 'claims@insurer.demo.swasthya.in', NULL, ?, 'Claims Desk', 'insurer', 'en', 0, 1, 'active', ?, 'ins-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);
   db.prepare(`INSERT OR IGNORE INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
     VALUES ('usr-hospital-1', 'desk@citycare.demo.swasthya.in', NULL, ?, 'Front Desk', 'hospital', 'en', 0, 1, 'active', ?, 'hos-demo-1')`).run(bcrypt.hashSync('Swasthya@2026', 10), now);
 }

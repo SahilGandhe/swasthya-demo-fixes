@@ -13,6 +13,7 @@ import { alertsConfigured } from '../services/alerts.ts';
 import { emailProvider } from '../services/email.ts';
 import { keys } from '../services/keyManagement.ts';
 import { requireAuth, requireRole, type AuthedRequest } from '../middleware/auth.ts';
+import { compressIdleDocuments } from '../services/compression.ts';
 
 const router = Router();
 const admin = [requireAuth, requireRole('super_admin')] as const;
@@ -35,7 +36,7 @@ router.get('/overview', ...admin, (_req: AuthedRequest, res) => {
 
 router.get('/hospitals', ...admin, (_req, res) => {
   const rows = db.prepare(`
-    SELECT h.id, h.name, h.city, h.status, h.created_at,
+    SELECT h.id, h.name, h.city, h.status, h.created_at, h.org_type,
       (SELECT COUNT(*) FROM users u WHERE u.hospital_id = h.id) AS staff_count,
       (SELECT COUNT(*) FROM medical_documents d WHERE d.source_hospital_id = h.id AND d.deleted_at IS NULL) AS uploads
     FROM hospitals h ORDER BY h.created_at DESC LIMIT 200
@@ -49,6 +50,35 @@ router.patch('/hospitals/:id', ...admin, (req, res) => {
   const r = db.prepare('UPDATE hospitals SET status = ? WHERE id = ?').run(status, req.params.id);
   if (!r.changes) return res.status(404).json({ error: 'Hospital not found.' });
   res.json({ ok: true });
+});
+
+// Profile review. New profiles (self sign-up and hospital-made) wait here. This is a manual look by an
+// administrator at the details given; it does NOT check the ID with any government service.
+router.get('/profiles', ...admin, (req, res) => {
+  const st = typeof req.query.status === 'string' ? req.query.status : 'pending';
+  const rows = db.prepare(`
+    SELECT p.id AS patient_id, u.full_name, p.date_of_birth, p.created_by, p.govt_id_type, p.govt_id_last4,
+           p.profile_status, p.profile_requested_at, p.profile_reviewed_at, phi.health_id
+    FROM patients p JOIN users u ON u.id = p.user_id
+    LEFT JOIN patient_health_ids phi ON phi.patient_id = p.id AND phi.status = 'active'
+    WHERE p.profile_status = ? ORDER BY p.profile_requested_at ASC LIMIT 200`).all(st);
+  res.json({ profiles: rows });
+});
+
+router.post('/profiles/:patientId/decide', ...admin, (req: AuthedRequest, res) => {
+  const decision = (req.body as { decision?: string }).decision;
+  if (decision !== 'approved' && decision !== 'rejected') return res.status(400).json({ error: 'decision must be approved or rejected.' });
+  const r = db.prepare("UPDATE patients SET profile_status = ?, profile_reviewed_at = ? WHERE id = ? AND profile_status = 'pending'")
+    .run(decision, new Date().toISOString(), req.params.patientId);
+  if (!r.changes) return res.status(404).json({ error: 'No pending profile with that id.' });
+  auditEvent({ actor: req.user!.id, action: `PROFILE_${decision.toUpperCase()}`, subject: req.params.patientId, ip: req.ip });
+  res.json({ ok: true, status: decision });
+});
+
+router.post('/compress-idle', ...admin, async (req, res) => {
+  const days = Number((req.body as { idle_days?: number }).idle_days);
+  const result = await compressIdleDocuments(Number.isFinite(days) && days >= 0 ? days : undefined);
+  res.json(result);
 });
 
 router.get('/users', ...admin, (req: AuthedRequest, res) => {

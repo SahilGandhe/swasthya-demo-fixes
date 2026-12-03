@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // The signed-in patient's own profile, medications, health card data and support requests.
 // ---------------------------------------------------------------------------
+import { storageFor } from '../services/compression.ts';
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -62,7 +63,7 @@ router.get('/access-requests', (req: AuthedRequest, res) => {
   const patient = patientFor(req.user!.id);
   if (!patient) return res.status(404).json({ error: 'Patient not found.' });
   const rows = db.prepare(`
-    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, h.name AS hospital_name, h.city AS hospital_city
+    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, h.name AS hospital_name, h.city AS hospital_city, h.org_type
     FROM access_requests ar JOIN hospitals h ON h.id = ar.hospital_id
     WHERE ar.patient_id = ? ORDER BY ar.created_at DESC LIMIT 100
   `).all(patient.id);
@@ -91,9 +92,8 @@ router.post('/access-requests/:id/decide', rateLimit(30, 60_000), (req: AuthedRe
 router.get('/storage', (req: AuthedRequest, res) => {
   const patient = patientFor(req.user!.id);
   if (!patient) return res.status(404).json({ error: 'Patient not found.' });
-  const quota = Number(process.env.PATIENT_QUOTA_BYTES || 250 * 1024 * 1024);
-  const used = (db.prepare('SELECT COALESCE(SUM(file_size_bytes),0) AS b FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL').get(patient.id) as { b: number }).b;
-  res.json({ used_bytes: used, quota_bytes: quota });
+  const quota = Number(process.env.PATIENT_QUOTA_BYTES || 1024 ** 3);
+  res.json({ quota_bytes: quota, ...storageFor(patient.id) });
 });
 
 router.get('/profile', (req: AuthedRequest, res) => {

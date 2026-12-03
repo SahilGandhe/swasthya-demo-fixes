@@ -1,10 +1,11 @@
+import { storageFor } from '../services/compression.ts';
 import { Router } from 'express';
 import express from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db } from '../db.ts';
-import { requireAuth, rateLimit, verifyPatientAccess, ALL_CATEGORIES, type AuthedRequest } from '../middleware/auth.ts';
+import { requireAuth, requireApprovedProfile, rateLimit, verifyPatientAccess, ALL_CATEGORIES, type AuthedRequest } from '../middleware/auth.ts';
 import { enqueue, TMP_UPLOAD_DIR } from '../services/jobs.ts';
 import { removeSessionFiles, sessionDir } from '../services/uploadProcessing.ts';
 import { auditEvent } from '../services/auditChain.ts';
@@ -30,7 +31,7 @@ import { auditEvent } from '../services/auditChain.ts';
 const router = Router();
 
 const MAX_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 2 * 1024 ** 3);
-const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 250 * 1024 ** 2); // honest demo quota: 250 MB per patient
+const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 1024 ** 3); // 1 GB per patient
 const DEFAULT_CHUNK = 8 * 1024 * 1024;
 const MIN_CHUNK = 1024 * 1024;
 const MAX_CHUNK = 16 * 1024 * 1024;
@@ -58,7 +59,7 @@ function view(s: Sess) {
   };
 }
 
-router.post('/', requireAuth, rateLimit(30, 60_000), async (req: AuthedRequest, res) => {
+router.post('/', requireAuth, requireApprovedProfile, rateLimit(30, 60_000), async (req: AuthedRequest, res) => {
   const b = (req.body || {}) as Record<string, unknown>;
   const str = (k: string, max: number) => (typeof b[k] === 'string' ? (b[k] as string).slice(0, max) : '');
   const patientId = str('patient_id', 100);
@@ -81,7 +82,7 @@ router.post('/', requireAuth, rateLimit(30, 60_000), async (req: AuthedRequest, 
   const active = db.prepare("SELECT COUNT(*) AS n FROM upload_sessions WHERE user_id = ? AND status IN ('uploading','processing')").get(req.user!.id) as { n: number };
   if (active.n >= MAX_ACTIVE) return res.status(429).json({ error: `Too many uploads in progress (limit ${MAX_ACTIVE}). Finish or cancel one first.` });
 
-  const used = db.prepare('SELECT COALESCE(SUM(file_size_bytes),0) AS n FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL').get(patientId) as { n: number };
+  const used = { n: storageFor(patientId).used_bytes };
   const inflight = db.prepare("SELECT COALESCE(SUM(size_bytes),0) AS n FROM upload_sessions WHERE patient_id = ? AND status IN ('uploading','processing')").get(patientId) as { n: number };
   if (Number(used.n) + Number(inflight.n) + size > PATIENT_QUOTA) return res.status(413).json({ error: 'Storage quota for this patient would be exceeded.' });
 

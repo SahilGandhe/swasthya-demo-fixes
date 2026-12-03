@@ -46,7 +46,7 @@ export const HospitalRegisterPage: React.FC = () => {
 };
 
 interface DocRow { id: string; title: string; category: string; document_date: string; facility_name?: string }
-interface Lookup { health_id: string; full_name: string; date_of_birth: string; gender: string; blood_group: string; claimed: boolean; govt_id_on_file: string | null; access: string; my_uploads: DocRow[]; all_documents: DocRow[] }
+interface Lookup { health_id: string; full_name: string; date_of_birth: string; gender: string; blood_group: string; claimed: boolean; govt_id_on_file: string | null; access: string; my_uploads: DocRow[]; all_documents: DocRow[]; profile_status?: string }
 interface Me { hospital: { name: string; city: string }; staff_name: string; total_uploads: number }
 
 export const HospitalPortal: React.FC = () => {
@@ -132,7 +132,7 @@ export const HospitalPortal: React.FC = () => {
         </form>
       ) : (
         <>
-          {created && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Profile created. Health ID: <b>{created}</b>. Give this ID to the patient.</p>}
+          {created && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Profile created. Health ID: <b>{created}</b>. Give this ID to the patient. The profile is under review (usually within 24 hours) before uploads open.</p>}
           <form onSubmit={(e) => { e.preventDefault(); look(); }} className="flex gap-2">
             <input aria-label="Health ID" className={inputCls} placeholder="Health ID, like SW-XXXX" value={hid} onChange={(e) => setHid(e.target.value)} required />
             <button className={btnCls} disabled={busy}>Find</button>
@@ -144,6 +144,7 @@ export const HospitalPortal: React.FC = () => {
                 <p className="text-sm text-slate-600">{p.health_id} · {p.gender} · DOB {p.date_of_birth}{p.blood_group ? ` · ${p.blood_group}` : ''}</p>
                 <p className="text-xs text-slate-500">{p.govt_id_on_file ? `ID on file: ${p.govt_id_on_file}` : 'No ID on file'} · {p.claimed ? 'Claimed by the patient' : 'Not claimed yet'}</p>
               </div>
+              {p.profile_status && p.profile_status !== 'approved' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This profile is waiting for review (usually within 24 hours). Uploads and access requests open once it is approved.</p>}
               <form onSubmit={upload} className="space-y-3 rounded-xl bg-slate-50 p-4">
                 <p className="text-sm font-semibold text-[#123047]">Add a report</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -152,7 +153,7 @@ export const HospitalPortal: React.FC = () => {
                   <div><label htmlFor="u-d" className={labelCls}>Report date</label><input id="u-d" type="date" className={inputCls} value={up.document_date} onChange={(e) => setUp({ ...up, document_date: e.target.value })} required /></div>
                   <div><label htmlFor="u-f" className={labelCls}>File (PDF, PNG or JPG)</label><input id="u-f" type="file" accept=".pdf,.png,.jpg,.jpeg" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required /></div>
                 </div>
-                <button className={btnCls} disabled={busy || !file}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Upload to profile</button>
+                <button className={btnCls} disabled={busy || !file || (!!p.profile_status && p.profile_status !== 'approved')}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Upload to profile</button>
               </form>
               <div><p className="mb-1 text-sm font-semibold text-[#123047]">Reports from this hospital</p>{docList(p.my_uploads)}</div>
               <div>

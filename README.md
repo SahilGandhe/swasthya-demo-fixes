@@ -47,10 +47,12 @@ BASE_URL=http://localhost:3000 npm run test:sharing
 
 See the `docs/` folder: architecture, security, deployment and the list of removed modules.
 
-## Hospital and approval model (refocus branch)
+## Hospital, insurer and approval model (refocus branch)
 - Patients upload their own records. Hospitals register, create a profile for a new patient at the desk (free, consent recorded), and upload reports with the patient's SW- Health ID.
-- A profile needs one government ID (Aadhaar or PAN). Only the last 4 digits and a one-way keyed hash are stored. This is not Aadhaar e-KYC and nothing is verified against UIDAI.
+- A profile needs one government ID (Aadhaar or PAN). Only the last 4 digits and a one-way keyed hash are stored. Nothing is checked against any government service.
+- New profiles (self sign-up and hospital-made) start as pending. An administrator reviews them on the Profiles tab; the target is within 24 hours but nothing enforces it. Until approved a profile cannot upload, share or be accessed by hospitals and insurers. Set PROFILE_APPROVAL=off to skip review.
 - A hospital sees only what it uploaded. Anything wider needs a request that the patient approves (and can take back) on the Approvals page.
+- Insurers can register and ask for access. They see nothing until the patient approves; after approval they see the document list only (title, type, date), never file contents, and cannot upload.
 - Hospital-made profiles are claimed by the patient with Health ID + date of birth.
-- Storage is a flat 250 MB per patient (PATIENT_QUOTA_BYTES). Files are encrypted at rest. There is no compression claim.
-- Not built: insurer access. Support tickets UI was removed.
+- Storage is 1 GB per patient (PATIENT_QUOTA_BYTES). Files are encrypted at rest. Files not opened for 30 days (COMPRESS_IDLE_DAYS) are compressed losslessly when that saves at least 5%; PDFs and photos that are already compressed are left alone. Real savings are shown to the patient.
+- No paid SMS: email only.

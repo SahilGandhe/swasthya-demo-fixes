@@ -18,6 +18,7 @@ import {
   AlertCircle,
   Info,
   KeyRound,
+  History,
 } from 'lucide-react';
 import { useAuthStore, type UserRole } from '../store/useAuthStore';
 import { ProfileBanner } from './ProfileBanner';
@@ -33,12 +34,13 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/patient', label: 'Dashboard', icon: LayoutDashboard, roles: ['patient'] },
   { to: '/vault', label: 'My Records', icon: FileText, roles: ['patient'] },
-  { to: '/sharing', label: 'QR Access', icon: QrCode, roles: ['patient'] },
+  { to: '/sharing', label: 'Share records', icon: QrCode, roles: ['patient'] },
   { to: '/health-card', label: 'Health Card', icon: CreditCard, roles: ['patient'] },
   { to: '/profile', label: 'Health Profile', icon: UserRound, roles: ['patient'] },
   { to: '/support', label: 'Help & Support', icon: LifeBuoy, roles: ['patient'] },
   { to: '/insurer', label: 'Insurer Desk', icon: Activity, roles: ['insurer'] },
   { to: '/approvals', label: 'Approvals', icon: ShieldCheck, roles: ['patient'] },
+  { to: '/access-history', label: 'Access history', icon: History, roles: ['patient'] },
   { to: '/hospital', label: 'Hospital Desk', icon: Activity, roles: ['hospital'] },
   { to: '/super-admin', label: 'Admin Panel', icon: Activity, roles: ['super_admin'] },
   { to: '/account', label: 'Account Security', icon: KeyRound, roles: ['patient', 'super_admin', 'hospital', 'insurer'] },
@@ -212,7 +214,7 @@ export const Layout: React.FC = () => {
           {[
             { to: '/patient', label: 'Home', icon: LayoutDashboard },
             { to: '/vault', label: 'Records', icon: FileText },
-            { to: '/sharing', label: 'QR Access', icon: QrCode },
+            { to: '/sharing', label: 'Share records', icon: QrCode },
             { to: '/approvals', label: 'Approvals', icon: ShieldCheck },
             { to: '/health-card', label: 'Card', icon: CreditCard },
           ].map((item) => {

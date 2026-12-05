@@ -156,6 +156,34 @@ export function runEnterpriseMigrations() {
     );
   `);
 
+  // Consent v2: every hospital/insurer request carries a purpose, record types and a duration.
+  addColumn('access_requests', 'purpose', "TEXT NOT NULL DEFAULT 'treatment'");
+  addColumn('access_requests', 'purpose_note', "TEXT NOT NULL DEFAULT ''");
+  addColumn('access_requests', 'categories_json', "TEXT NOT NULL DEFAULT '[]'");
+  addColumn('access_requests', 'requested_days', 'INTEGER NOT NULL DEFAULT 30');
+  addColumn('access_requests', 'granted_categories_json', 'TEXT');
+  addColumn('access_requests', 'expires_at', 'TEXT');
+  addColumn('access_requests', 'end_reason', 'TEXT');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS consent_events (
+      id TEXT PRIMARY KEY,
+      ts TEXT NOT NULL,
+      patient_id TEXT NOT NULL,
+      org_id TEXT,
+      access_request_id TEXT,
+      actor_user_id TEXT,
+      actor_role TEXT NOT NULL,
+      event TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT '',
+      detail TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_consent_events_patient ON consent_events(patient_id, ts);
+    CREATE INDEX IF NOT EXISTS idx_consent_events_org ON consent_events(org_id, ts);
+    -- Append-only: nobody, including the app, can edit or delete a consent event.
+    CREATE TRIGGER IF NOT EXISTS consent_events_no_update BEFORE UPDATE ON consent_events BEGIN SELECT RAISE(ABORT, 'consent_events is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS consent_events_no_delete BEFORE DELETE ON consent_events BEGIN SELECT RAISE(ABORT, 'consent_events is append-only'); END;
+  `);
+
   db.prepare('INSERT OR IGNORE INTO schema_migrations (id, applied_at) VALUES (?, ?)').run(
     '2026-11-28-enterprise-layer',
     new Date().toISOString()

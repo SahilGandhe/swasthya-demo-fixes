@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { BrandLogo } from '../components/BrandLogo';
+import { AccessRequestForm, fmtExpiry, catLabel, type RequestDetails } from '../components/AccessRequestForm';
 
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
@@ -46,7 +47,7 @@ export const HospitalRegisterPage: React.FC = () => {
 };
 
 interface DocRow { id: string; title: string; category: string; document_date: string; facility_name?: string }
-interface Lookup { health_id: string; full_name: string; date_of_birth: string; gender: string; blood_group: string; claimed: boolean; govt_id_on_file: string | null; access: string; my_uploads: DocRow[]; all_documents: DocRow[]; profile_status?: string }
+interface Lookup { health_id: string; full_name: string; date_of_birth: string; gender: string; blood_group: string; claimed: boolean; govt_id_on_file: string | null; access: string; my_uploads: DocRow[]; all_documents: DocRow[]; profile_status?: string; grant?: { purpose: string; categories: string[]; expires_at: string | null } | null; last_request?: { status: string; end_reason: string | null } | null }
 interface Me { hospital: { name: string; city: string }; staff_name: string; total_uploads: number }
 
 export const HospitalPortal: React.FC = () => {
@@ -90,9 +91,9 @@ export const HospitalPortal: React.FC = () => {
       setUp({ ...up, title: '', notes: '' }); setFile(null); await look(p.health_id); loadMe();
     } catch (x) { setErr(x instanceof Error ? x.message : 'Upload failed.'); } finally { setBusy(false); }
   };
-  const request = async () => {
+  const request = async (d: RequestDetails) => {
     if (!p) return; setBusy(true); setErr(null);
-    try { await apiFetch('/api/hospital/access-requests', { method: 'POST', body: JSON.stringify({ health_id: p.health_id }) }); pushToast('success', 'Request sent. The patient approves it from their login.'); await look(p.health_id); }
+    try { await apiFetch('/api/hospital/access-requests', { method: 'POST', body: JSON.stringify({ health_id: p.health_id, ...d }) }); pushToast('success', 'Request sent. The patient approves it from their login.'); await look(p.health_id); }
     catch (x) { setErr(x instanceof Error ? x.message : 'Could not send the request.'); } finally { setBusy(false); }
   };
 
@@ -158,10 +159,12 @@ export const HospitalPortal: React.FC = () => {
               <div><p className="mb-1 text-sm font-semibold text-[#123047]">Reports from this hospital</p>{docList(p.my_uploads)}</div>
               <div>
                 <p className="mb-1 text-sm font-semibold text-[#123047]">Full record</p>
-                {p.access === 'approved' ? docList(p.all_documents) : p.access === 'pending' ? <p className="text-sm text-amber-700">Waiting for the patient to approve.</p> : (
+                {p.access === 'approved' ? (<>
+                  {p.grant && <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Allowed by the patient: {p.grant.categories.map(catLabel).join(', ')}. Ends {fmtExpiry(p.grant.expires_at)}.</p>}
+                  {docList(p.all_documents)}</>) : p.access === 'pending' ? <p className="text-sm text-amber-700">Waiting for the patient to approve.</p> : (
                   <div className="space-y-2">
-                    <p className="text-sm text-slate-600">{p.access === 'denied' ? 'The patient declined the last request. ' : p.access === 'revoked' ? 'The patient took back access. ' : ''}Other hospitals' reports stay hidden unless the patient approves.</p>
-                    <button type="button" onClick={request} className={btnCls} disabled={busy}>Ask the patient for access</button>
+                    <p className="text-sm text-slate-600">{p.last_request?.status === 'denied' ? 'The patient declined the last request. ' : p.last_request?.end_reason === 'expired' ? 'The last access ended on its date. ' : p.last_request?.status === 'revoked' ? 'The patient took back access. ' : ''}Other hospitals' reports stay hidden unless the patient approves.</p>
+                    <AccessRequestForm busy={busy} onSubmit={request} />
                   </div>
                 )}
               </div>

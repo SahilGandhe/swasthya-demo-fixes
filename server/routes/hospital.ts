@@ -16,6 +16,7 @@ import { encryptBufferToFile } from '../services/documentCrypto.ts';
 import { StreamScanner } from '../services/scanner.ts';
 import { storageFor } from '../services/compression.ts';
 import { auditEvent } from '../services/auditChain.ts';
+import { RequestDetailsSchema, activeGrant, expireDueAccess, recordConsentEvent, logRecordsViewed, parseCats, CATEGORIES } from '../services/consent.ts';
 
 const router = Router();
 const hospitalOnly = [requireAuth, requireRole('hospital')] as const;
@@ -43,6 +44,7 @@ function findPatientByHealthId(healthId: string) {
 }
 
 function accessStatus(hospitalId: string, patientId: string): string {
+  expireDueAccess();
   const row = db.prepare(
     "SELECT status FROM access_requests WHERE hospital_id = ? AND patient_id = ? AND status IN ('pending','approved')"
   ).get(hospitalId, patientId) as { status: string } | undefined;
@@ -92,11 +94,14 @@ router.get('/patient/:healthId', ...hospitalOnly, (req: AuthedRequest, res) => {
   const myDocs = db.prepare(
     "SELECT id, title, category, document_date, file_size_bytes, created_at FROM medical_documents WHERE patient_id = ? AND source_hospital_id = ? AND deleted_at IS NULL ORDER BY document_date DESC"
   ).all(p.patient_id, h.id);
-  const allDocs = status === 'approved'
-    ? db.prepare(
+  const grant = status === 'approved' ? activeGrant(h.id, p.patient_id) : null;
+  const allDocs = grant
+    ? (db.prepare(
         "SELECT id, title, category, document_date, facility_name, file_size_bytes, created_at FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL ORDER BY document_date DESC"
-      ).all(p.patient_id)
+      ).all(p.patient_id) as any[]).filter((d) => grant.categories.includes(d.category))
     : [];
+  if (grant) logRecordsViewed({ patientId: p.patient_id, orgId: h.id, actorUserId: req.user!.id, actorRole: 'hospital', grant, count: allDocs.length, ip: req.ip });
+  const last = db.prepare("SELECT id, status, purpose, purpose_note, categories_json, requested_days, expires_at, end_reason, created_at FROM access_requests WHERE hospital_id = ? AND patient_id = ? ORDER BY created_at DESC LIMIT 1").get(h.id, p.patient_id) as any;
   res.json({
     health_id: p.health_id,
     full_name: p.full_name,
@@ -109,6 +114,8 @@ router.get('/patient/:healthId', ...hospitalOnly, (req: AuthedRequest, res) => {
     access: status,
     my_uploads: myDocs,
     all_documents: allDocs,
+    grant: grant ? { purpose: grant.purpose, categories: grant.categories, expires_at: grant.expires_at } : null,
+    last_request: last ? { status: last.status, purpose: last.purpose, categories: parseCats(last.categories_json), days: last.requested_days, end_reason: last.end_reason, expires_at: last.expires_at } : null,
   });
 });
 
@@ -223,30 +230,37 @@ router.post('/upload', ...hospitalOnly, rateLimit(30, 60_000), upload.single('fi
 router.post('/access-requests', ...hospitalOnly, rateLimit(20, 60_000), (req: AuthedRequest, res) => {
   const { health_id } = req.body as { health_id?: string };
   if (!health_id) return res.status(400).json({ error: 'health_id is required.' });
+  const det = RequestDetailsSchema.safeParse(req.body);
+  if (!det.success) return res.status(400).json({ error: det.error.issues[0]?.message || 'Check the purpose, record types and duration.' });
+  if (det.data.purpose === 'other' && det.data.purpose_note.length < 5) return res.status(400).json({ error: 'Add a short note when the purpose is "Other".' });
+  if (det.data.categories.length === 0) return res.status(400).json({ error: 'Choose at least one record type.' });
   const p = findPatientByHealthId(health_id);
   if (!p) return res.status(404).json({ error: 'No SWASTHYA profile found for this Health ID.' });
   if (p.profile_status !== 'approved') return res.status(409).json({ code: 'profile_pending', error: 'This profile is waiting for review (usually within 24 hours).' });
   const h = myHospital(req)!;
+  expireDueAccess();
   const existing = db.prepare(
     "SELECT id, status FROM access_requests WHERE hospital_id = ? AND patient_id = ? AND status IN ('pending','approved')"
   ).get(h.id, p.patient_id) as any;
   if (existing) return res.status(409).json({ error: existing.status === 'approved' ? 'You already have full access.' : 'A request is already pending with the patient.' });
   const now = new Date().toISOString();
-  db.prepare(`INSERT INTO access_requests (id, hospital_id, patient_id, requested_by_user_id, status, created_at)
-    VALUES (?, ?, ?, ?, 'pending', ?)`).run(`ar-${crypto.randomUUID()}`, h.id, p.patient_id, req.user!.id, now);
+  const arId = `ar-${crypto.randomUUID()}`;
+  db.prepare(`INSERT INTO access_requests (id, hospital_id, patient_id, requested_by_user_id, status, created_at, purpose, purpose_note, categories_json, requested_days)
+    VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`).run(arId, h.id, p.patient_id, req.user!.id, now, det.data.purpose, det.data.purpose_note, JSON.stringify(det.data.categories), det.data.days);
+  recordConsentEvent({ patient_id: p.patient_id, org_id: h.id, access_request_id: arId, actor_user_id: req.user!.id, actor_role: 'hospital', event: 'requested', purpose: det.data.purpose, detail: `${det.data.categories.length} record type(s), ${det.data.days} day(s)`, ip: req.ip });
   // Tell the patient in-app (a notification they see on their next login).
   db.prepare(`INSERT INTO notifications (id, user_id, channel, title, message, is_read, created_at)
     VALUES (?, ?, 'in_app', ?, ?, 0, ?)`)
     .run(`ntf-${crypto.randomUUID()}`, p.user_id ?? null, `${h.name} requests access`,
       `${h.name}, ${h.city} asks to see your full SWASTHYA profile. Open Approvals to allow or deny.`, now);
-  auditEvent({ actor: req.user!.id, action: 'ACCESS_REQUESTED', subject: p.patient_id, detail: h.name, ip: req.ip });
   res.status(201).json({ ok: true });
 });
 
 router.get('/access-requests', ...hospitalOnly, (req: AuthedRequest, res) => {
   const h = myHospital(req)!;
+  expireDueAccess();
   const rows = db.prepare(`
-    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, u.full_name, phi.health_id
+    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, ar.purpose, ar.requested_days, ar.expires_at, ar.end_reason, u.full_name, phi.health_id
     FROM access_requests ar
     JOIN patients p ON p.id = ar.patient_id
     JOIN users u ON u.id = p.user_id

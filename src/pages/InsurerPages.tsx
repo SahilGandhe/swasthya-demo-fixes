@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { BrandLogo } from '../components/BrandLogo';
+import { AccessRequestForm, fmtExpiry, catLabel, type RequestDetails } from '../components/AccessRequestForm';
 
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
@@ -42,7 +43,7 @@ export const InsurerRegisterPage: React.FC = () => {
 };
 
 interface Doc { id: string; title: string; category: string; document_date: string; facility_name?: string }
-interface Lookup { health_id: string; full_name: string; profile_status: string; access: string; documents: Doc[] }
+interface Lookup { health_id: string; full_name: string; profile_status: string; access: string; documents: Doc[]; grant?: { purpose: string; categories: string[]; expires_at: string | null } | null }
 interface Me { insurer: { name: string; city: string }; staff_name: string; requests: Array<{ id: string; status: string; created_at: string; full_name: string; health_id: string }> }
 
 export const InsurerPortal: React.FC = () => {
@@ -59,9 +60,9 @@ export const InsurerPortal: React.FC = () => {
     try { setP(await apiFetch<Lookup>(`/api/insurer/patient/${encodeURIComponent(id.trim().toUpperCase())}`)); }
     catch (x) { setErr(x instanceof Error ? x.message : 'Lookup failed.'); } finally { setBusy(false); }
   };
-  const ask = async () => {
+  const ask = async (d: RequestDetails) => {
     if (!p) return; setBusy(true); setErr(null);
-    try { await apiFetch('/api/insurer/access-requests', { method: 'POST', body: JSON.stringify({ health_id: p.health_id }) }); pushToast('success', 'Request sent. The patient approves it from their login.'); await look(p.health_id); loadMe(); }
+    try { await apiFetch('/api/insurer/access-requests', { method: 'POST', body: JSON.stringify({ health_id: p.health_id, ...d }) }); pushToast('success', 'Request sent. The patient approves it from their login.'); await look(p.health_id); loadMe(); }
     catch (x) { setErr(x instanceof Error ? x.message : 'Could not send the request.'); } finally { setBusy(false); }
   };
   return (
@@ -80,13 +81,14 @@ export const InsurerPortal: React.FC = () => {
           <div><p className="text-lg font-semibold text-[#123047]">{p.full_name}</p><p className="text-sm text-slate-600">{p.health_id}</p></div>
           {p.access === 'approved' ? (
             <div><p className="mb-1 text-sm font-semibold text-[#123047]">Documents the patient allowed you to see</p>
+              {p.grant && <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Allowed by the patient: {p.grant.categories.map(catLabel).join(', ')}. Ends {fmtExpiry(p.grant.expires_at)}.</p>}
               {p.documents.length === 0 ? <p className="text-sm text-slate-500">No documents yet.</p> : (
                 <ul className="divide-y divide-slate-100">{p.documents.map((d) => (<li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{d.title}</span> <span className="text-slate-500">· {d.category.replace('_', ' ')} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>))}</ul>
               )}
               <p className="mt-2 text-xs text-slate-500">This is a list only. File contents are not shown to insurers.</p>
             </div>
           ) : p.access === 'pending' ? <p className="text-sm text-amber-700">Waiting for the patient to approve.</p> : p.profile_status !== 'approved' ? <p className="text-sm text-slate-600">This profile is waiting for review, so access cannot be requested yet.</p> : (
-            <div className="space-y-2"><p className="text-sm text-slate-600">You cannot see any records until the patient approves.</p><button type="button" onClick={ask} className={btnCls} disabled={busy}>Ask the patient for access</button></div>
+            <div className="space-y-2"><p className="text-sm text-slate-600">You cannot see any records until the patient approves.</p><AccessRequestForm busy={busy} insurer onSubmit={ask} /></div>
           )}
         </div>
       )}

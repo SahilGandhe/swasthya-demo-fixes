@@ -16,6 +16,7 @@ import { InsurerRegisterPage, InsurerPortal } from './pages/InsurerPages';
 import { HospitalRegisterPage, HospitalPortal } from './pages/HospitalPages';
 import { ApprovalsPage, ClaimPage } from './pages/ApprovalPages';
 import { SharingPage } from './pages/SharingPage';
+import { AccessHistoryPage } from './pages/AccessHistoryPage';
 import { AccessViewerPage } from './pages/AccessViewerPage';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
 import { AccountSecurityPage } from './pages/AccountSecurityPage';
@@ -164,6 +165,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['insurer']}>
                 <InsurerPortal />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/access-history"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <AccessHistoryPage />
               </ProtectedRoute>
             }
           />

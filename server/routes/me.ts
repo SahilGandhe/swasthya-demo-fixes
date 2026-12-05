@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { db, UPLOAD_ROOT } from '../db.ts';
 import { verifyPassword } from '../services/passwords.ts';
 import { auditEvent } from '../services/auditChain.ts';
+import { expireDueAccess, recordConsentEvent, parseCats, PURPOSES, CATEGORIES, DURATIONS } from '../services/consent.ts';
 import { requireAuth, requireRole, rateLimit, endSession, type AuthedRequest } from '../middleware/auth.ts';
 
 const router = Router();
@@ -58,34 +59,92 @@ function buildProfile(userId: string) {
   };
 }
 
-// Hospital access requests: the patient approves or denies. Nothing without patient permission.
+// Hospital and insurer access requests: the patient approves, narrows or declines. Nothing without
+// patient permission. Approved access ends by itself on its expiry date.
 router.get('/access-requests', (req: AuthedRequest, res) => {
   const patient = patientFor(req.user!.id);
   if (!patient) return res.status(404).json({ error: 'Patient not found.' });
-  const rows = db.prepare(`
-    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, h.name AS hospital_name, h.city AS hospital_city, h.org_type
+  expireDueAccess();
+  const rows = (db.prepare(`
+    SELECT ar.id, ar.status, ar.created_at, ar.decided_at, ar.purpose, ar.purpose_note, ar.categories_json, ar.granted_categories_json,
+           ar.requested_days, ar.expires_at, ar.end_reason, h.name AS hospital_name, h.city AS hospital_city, h.org_type
     FROM access_requests ar JOIN hospitals h ON h.id = ar.hospital_id
     WHERE ar.patient_id = ? ORDER BY ar.created_at DESC LIMIT 100
-  `).all(patient.id);
-  res.json({ requests: rows });
+  `).all(patient.id) as any[]).map((r) => ({
+    id: r.id, status: r.status, created_at: r.created_at, decided_at: r.decided_at, hospital_name: r.hospital_name, hospital_city: r.hospital_city, org_type: r.org_type,
+    purpose: r.purpose, purpose_label: PURPOSES[r.purpose] ?? r.purpose, purpose_note: r.purpose_note,
+    categories: parseCats(r.categories_json), granted_categories: r.granted_categories_json ? parseCats(r.granted_categories_json) : null,
+    requested_days: r.requested_days, expires_at: r.expires_at, end_reason: r.end_reason,
+  }));
+  res.json({ requests: rows, purposes: PURPOSES, durations: DURATIONS });
 });
 
 router.post('/access-requests/:id/decide', rateLimit(30, 60_000), (req: AuthedRequest, res) => {
   const patient = patientFor(req.user!.id);
   if (!patient) return res.status(404).json({ error: 'Patient not found.' });
-  const decision = (req.body as { decision?: string }).decision;
+  expireDueAccess();
+  const body = req.body as { decision?: string; days?: number; categories?: string[] };
+  const decision = body.decision;
   if (decision !== 'approved' && decision !== 'denied' && decision !== 'revoked') {
     return res.status(400).json({ error: 'decision must be approved, denied or revoked.' });
   }
-  const row = db.prepare('SELECT id, status, hospital_id FROM access_requests WHERE id = ? AND patient_id = ?')
-    .get(req.params.id, patient.id) as { id: string; status: string; hospital_id: string } | undefined;
+  const row = db.prepare('SELECT id, status, hospital_id, purpose, categories_json, requested_days FROM access_requests WHERE id = ? AND patient_id = ?')
+    .get(req.params.id, patient.id) as { id: string; status: string; hospital_id: string; purpose: string; categories_json: string; requested_days: number } | undefined;
   if (!row) return res.status(404).json({ error: 'Request not found.' });
   if (row.status === 'pending' && decision === 'revoked') return res.status(400).json({ error: 'Only granted access can be revoked.' });
   if (row.status === 'approved' && decision !== 'revoked') return res.status(400).json({ error: 'Access already granted; revoke it instead.' });
-  db.prepare('UPDATE access_requests SET status = ?, decided_at = ? WHERE id = ?')
-    .run(decision, new Date().toISOString(), row.id);
-  auditEvent({ actor: req.user!.id, action: `ACCESS_${decision.toUpperCase()}`, subject: patient.id, detail: row.hospital_id, ip: req.ip });
+  if (row.status === 'denied' || row.status === 'revoked') return res.status(400).json({ error: 'This request is already closed. The organisation must ask again.' });
+  const now = new Date();
+  if (decision === 'approved') {
+    const asked = parseCats(row.categories_json);
+    const askedSet = asked.length ? asked : [...CATEGORIES];
+    const chosen = Array.isArray(body.categories) ? body.categories.filter((c) => askedSet.includes(c)) : askedSet;
+    if (chosen.length === 0) return res.status(400).json({ error: 'Choose at least one record type to share, or decline.' });
+    const days = body.days === undefined ? row.requested_days : Number(body.days);
+    if (!(DURATIONS as readonly number[]).includes(days) || days > row.requested_days) return res.status(400).json({ error: 'Pick a duration that is not longer than what was asked.' });
+    const expires = new Date(now.getTime() + days * 86_400_000).toISOString();
+    db.prepare("UPDATE access_requests SET status = 'approved', decided_at = ?, expires_at = ?, granted_categories_json = ? WHERE id = ?")
+      .run(now.toISOString(), expires, JSON.stringify(chosen), row.id);
+    recordConsentEvent({ patient_id: patient.id, org_id: row.hospital_id, access_request_id: row.id, actor_user_id: req.user!.id, actor_role: 'patient', event: 'approved', purpose: row.purpose, detail: `${chosen.length} of ${askedSet.length} record type(s), ${days} day(s)`, ip: req.ip });
+    return res.json({ ok: true, status: 'approved', expires_at: expires });
+  }
+  db.prepare('UPDATE access_requests SET status = ?, decided_at = ?, end_reason = ? WHERE id = ?')
+    .run(decision, now.toISOString(), decision === 'revoked' ? 'patient_revoked' : 'patient_declined', row.id);
+  recordConsentEvent({ patient_id: patient.id, org_id: row.hospital_id, access_request_id: row.id, actor_user_id: req.user!.id, actor_role: 'patient', event: decision === 'denied' ? 'declined' : 'revoked', purpose: row.purpose, ip: req.ip });
   res.json({ ok: true, status: decision });
+});
+
+// Access history: one plain list of everything that touched this patient's records or sharing.
+router.get('/access-history', (req: AuthedRequest, res) => {
+  const patient = patientFor(req.user!.id);
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' });
+  expireDueAccess();
+  const items: Array<{ ts: string; kind: string; title: string; detail: string; result: 'ok' | 'blocked' | 'info' }> = [];
+  const ev = db.prepare(`SELECT ce.ts, ce.event, ce.purpose, ce.detail, ce.actor_role, h.name AS org FROM consent_events ce LEFT JOIN hospitals h ON h.id = ce.org_id
+    WHERE ce.patient_id = ? ORDER BY ce.ts DESC LIMIT 300`).all(patient.id) as any[];
+  const EV: Record<string, string> = { requested: 'asked for access', approved: 'access approved by you', declined: 'request declined by you', revoked: 'access taken back by you', expired: 'access ended (time ran out)', records_viewed: 'opened your record list' };
+  for (const e of ev) items.push({ ts: e.ts, kind: 'organisation', title: `${e.org ?? 'An organisation'}: ${EV[e.event] ?? e.event}`, detail: [PURPOSES[e.purpose] ?? '', e.detail].filter(Boolean).join(' · '), result: 'info' });
+  const logs = db.prepare(`SELECT l.accessed_at, l.event_type, l.status, s.label FROM sharing_access_logs l LEFT JOIN sharing_sessions s ON s.id = l.sharing_session_id
+    WHERE l.patient_id = ? ORDER BY l.accessed_at DESC LIMIT 300`).all(patient.id) as any[];
+  for (const l of logs) {
+    const good = l.status === 'ok' || l.status === 'granted';
+    const what = l.event_type === 'revoked_by_patient' ? 'stopped by you' : l.event_type === 'document_viewed' ? 'a document was opened' : l.event_type === 'viewed' ? 'opened' : good ? 'opened' : 'blocked';
+    items.push({ ts: l.accessed_at, kind: 'qr', title: `QR link "${l.label ?? 'removed link'}": ${what}`, detail: good ? '' : `Reason: ${String(l.status).replace(/_/g, ' ')}`, result: l.event_type === 'revoked_by_patient' ? 'info' : good ? 'ok' : 'blocked' });
+  }
+  const added = db.prepare(`SELECT created_at, title, facility_name FROM medical_documents WHERE patient_id = ? AND source_hospital_id IS NOT NULL ORDER BY created_at DESC LIMIT 100`).all(patient.id) as any[];
+  for (const d of added) items.push({ ts: d.created_at, kind: 'upload', title: `${d.facility_name} added a report`, detail: d.title, result: 'info' });
+  items.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+  const now = new Date().toISOString();
+  const grants = db.prepare(`SELECT ar.id, ar.purpose, ar.expires_at, ar.categories_json, ar.granted_categories_json, h.name AS org FROM access_requests ar JOIN hospitals h ON h.id = ar.hospital_id
+    WHERE ar.patient_id = ? AND ar.status = 'approved'`).all(patient.id) as any[];
+  const qr = db.prepare('SELECT id, label, expires_at FROM sharing_sessions WHERE patient_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY expires_at').all(patient.id, now) as any[];
+  res.json({
+    items: items.slice(0, 200),
+    active: {
+      organisations: grants.map((g) => ({ id: g.id, org: g.org, purpose: PURPOSES[g.purpose] ?? g.purpose, expires_at: g.expires_at, categories: parseCats(g.granted_categories_json ?? g.categories_json) })),
+      qr_links: qr,
+    },
+  });
 });
 
 // Honest storage usage for the UI (no inflated per-user claims).

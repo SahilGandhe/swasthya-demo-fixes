@@ -18,6 +18,19 @@ const Table: React.FC<{ head: string[]; children: React.ReactNode; empty?: strin
   </div>
 );
 
+const ConsentMetrics: React.FC = () => {
+  const [m, setM] = useState<Record<string, number> | null>(null);
+  useEffect(() => { apiFetch<Record<string, number>>('/api/admin/consent-metrics').then(setM).catch(() => {}); }, []);
+  if (!m) return null;
+  const rows: Array<[string, number]> = [['Access requests made', m.requested], ['Waiting for the patient', m.waiting], ['Access active now', m.active_now], ['Approved so far', m.approved_ever], ['Declined by patients', m.declined], ['Stopped by patients', m.stopped_by_patient], ['Ended when time ran out', m.ended_by_time], ['Record lists opened by organisations', m.record_list_opens]];
+  return (
+    <section className="space-y-2"><h2 className="text-base font-semibold text-[#123047]">Consent</h2>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{rows.map(([l, v]) => (
+        <div key={l} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">{l}</p><p className="mt-1 text-2xl font-bold text-[#123047]">{v}</p></div>))}</div>
+      <p className="text-xs text-slate-500">Counts from the real request history. {m.audit_rows} entries in the tamper-evident audit log.</p></section>
+  );
+};
+
 export const SuperAdminDashboard: React.FC = () => {
   const { pushToast } = useAuthStore();
   const [tab, setTab] = useState<Tab>('overview');
@@ -60,6 +73,8 @@ export const SuperAdminDashboard: React.FC = () => {
           ))}
         </div>
       )}
+
+      {data && dataTab === tab && tab === 'overview' && <ConsentMetrics />}
 
       {data && dataTab === tab && tab === 'users' && (<>
         <input aria-label="Search users" placeholder="Search name, email or Health ID" value={q} onChange={(e) => setQ(e.target.value)} className="w-full sm:w-80 rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
@@ -152,6 +167,7 @@ export const SuperAdminDashboard: React.FC = () => {
             <p>Email sending: <b className={data.email_provider === 'none' ? 'text-amber-700' : 'text-emerald-700'}>{data.email_provider === 'none' ? 'not set up (verification and reset links are not sent)' : data.email_provider}</b></p>
             <p>Error alerts: <b className={data.error_alerts ? 'text-emerald-700' : 'text-amber-700'}>{data.error_alerts ? 'on' : 'off (set ERROR_WEBHOOK_URL)'}</b></p>
             <p>Uptime monitoring: <b className={data.uptime_ping ? 'text-emerald-700' : 'text-amber-700'}>{data.uptime_ping ? 'on' : 'off (set UPTIME_PING_URL)'}</b></p>
+            <p><a href="/api/admin/audit-export" download className="font-semibold text-[#087F8C] underline">Download audit log (CSV)</a></p>
             <p>Data storage: <b className={data.persistent_storage === false ? 'text-amber-700' : 'text-emerald-700'}>{data.persistent_storage === false ? 'not on a separate volume (resets on redeploy)' : data.persistent_storage ? 'separate volume' : 'unknown'}</b></p>
           </div>
         </div>)}

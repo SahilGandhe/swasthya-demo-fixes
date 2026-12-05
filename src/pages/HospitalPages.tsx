@@ -48,7 +48,7 @@ export const HospitalRegisterPage: React.FC = () => {
 
 interface DocRow { id: string; title: string; category: string; document_date: string; facility_name?: string }
 interface Lookup { health_id: string; full_name: string; date_of_birth: string; gender: string; blood_group: string; claimed: boolean; govt_id_on_file: string | null; access: string; my_uploads: DocRow[]; all_documents: DocRow[]; profile_status?: string; grant?: { purpose: string; categories: string[]; expires_at: string | null } | null; last_request?: { status: string; end_reason: string | null } | null }
-interface Me { hospital: { name: string; city: string }; staff_name: string; total_uploads: number }
+interface Me { hospital: { name: string; city: string }; staff_name: string; total_uploads: number; usage?: { patients_with_uploads: number; requests_sent: number; waiting: number; access_active: number; declined: number; ended: number } }
 
 export const HospitalPortal: React.FC = () => {
   const { pushToast } = useAuthStore();
@@ -109,6 +109,13 @@ export const HospitalPortal: React.FC = () => {
         <h1 className="text-xl font-bold text-[#123047]">{me ? me.hospital.name : 'Hospital desk'}</h1>
         <p className="text-sm text-slate-600">{me ? `${me.hospital.city} · signed in as ${me.staff_name} · ${me.total_uploads} reports uploaded` : ''}</p>
       </div>
+      {me?.usage && (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {([['Reports uploaded', me.total_uploads], ['Patients with reports', me.usage.patients_with_uploads], ['Access requests sent', me.usage.requests_sent], ['Waiting / active now', `${me.usage.waiting} / ${me.usage.access_active}`]] as Array<[string, string | number]>).map(([l, v]) => (
+            <div key={l} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-500">{l}</dt><dd className="mt-0.5 text-xl font-bold text-[#123047]">{v}</dd></div>
+          ))}
+        </dl>
+      )}
       <div className="flex gap-2">
         <button onClick={() => { setView('lookup'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'lookup' ? 'bg-[#087F8C] text-white' : 'bg-white border border-slate-300 text-[#123047]'}`}>Find patient</button>
         <button onClick={() => { setView('create'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'create' ? 'bg-[#087F8C] text-white' : 'bg-white border border-slate-300 text-[#123047]'}`}>New patient</button>

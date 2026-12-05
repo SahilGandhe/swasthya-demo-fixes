@@ -21,7 +21,14 @@ interface VaultDocument {
   verification_status: string;
   raw_extracted_text: string;
   signed_preview_url: string;
+  provider_issued?: number;
+  scan_status?: string;
+  created_at?: string;
 }
+const sourceLabel = (d: { provider_issued?: number; facility_name: string }) => (d.provider_issued ? `Added by ${d.facility_name}` : 'Uploaded by you');
+const SourceChip: React.FC<{ d: VaultDocument }> = ({ d }) => (
+  <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${d.provider_issued ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>{sourceLabel(d)}</span>
+);
 
 const fmtBytes = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
 
@@ -31,12 +38,16 @@ export const VaultPage: React.FC = () => {
   const [searchParams] = useSearchParams();
 
   const [viewMode, setViewMode] = useState<'vault' | 'timeline'>('vault');
-  const [documents, setDocuments] = useState<VaultDocument[]>([]);
+  const [allDocuments, setDocuments] = useState<VaultDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [storage, setStorage] = useState<{ used_bytes: number; quota_bytes: number; saved_bytes?: number; compressed_files?: number } | null>(null);
-  useEffect(() => { apiFetch<{ used_bytes: number; quota_bytes: number; saved_bytes?: number; compressed_files?: number }>('/api/me/storage').then(setStorage).catch(() => {}); }, [documents.length]);
+  useEffect(() => { apiFetch<{ used_bytes: number; quota_bytes: number; saved_bytes?: number; compressed_files?: number }>('/api/me/storage').then(setStorage).catch(() => {}); }, [allDocuments.length]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
+  const [source, setSource] = useState<'all' | 'you' | 'provider'>('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const documents = allDocuments.filter((d) => (source === 'all' || (source === 'you' ? !d.provider_issued : !!d.provider_issued)) && (!from || d.document_date >= from) && (!to || d.document_date <= to));
   const [previewDoc, setPreviewDoc] = useState<VaultDocument | null>(null);
   const [showUpload, setShowUpload] = useState(searchParams.get('upload') === '1');
 
@@ -130,7 +141,7 @@ export const VaultPage: React.FC = () => {
                 viewMode === 'vault' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
-              Vault Table
+              List
             </button>
             <button
               onClick={() => setViewMode('timeline')}
@@ -138,7 +149,7 @@ export const VaultPage: React.FC = () => {
                 viewMode === 'timeline' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
-              Chronological Timeline
+              Timeline
             </button>
           </div>
           <button
@@ -299,6 +310,17 @@ export const VaultPage: React.FC = () => {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-end gap-3 text-xs">
+        <div role="group" aria-label="Source" className="flex gap-1.5">
+          {([['all', 'Any source'], ['you', 'Uploaded by you'], ['provider', 'Added by a hospital']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setSource(k)} aria-pressed={source === k} className={`px-3 py-1.5 rounded-lg font-medium border ${source === k ? 'bg-teal-50 border-teal-300 text-teal-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{l}</button>
+          ))}
+        </div>
+        <label className="text-slate-600">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="ms-1 rounded-lg border border-slate-200 px-2 py-1" /></label>
+        <label className="text-slate-600">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="ms-1 rounded-lg border border-slate-200 px-2 py-1" /></label>
+        {(source !== 'all' || from || to) && <button onClick={() => { setSource('all'); setFrom(''); setTo(''); }} className="font-semibold text-teal-800 underline">Clear</button>}
+      </div>
+
       {loading ? (
         <div className="h-48 bg-white border border-slate-200 rounded-xl animate-pulse" />
       ) : documents.length === 0 ? (
@@ -318,6 +340,7 @@ export const VaultPage: React.FC = () => {
                 <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">{formatRegionalDate(d.document_date, i18n.language)}</span>
               </div>
               <p className="text-xs text-slate-500 capitalize">{d.category.replace('_', ' ')} · {d.facility_name}</p>
+              <SourceChip d={d} />
               <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800 font-medium capitalize">
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -400,27 +423,28 @@ export const VaultPage: React.FC = () => {
         </>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
-          {documents.map((d) => (
-            <div key={d.id} className="flex gap-4 items-start border-b border-slate-100 pb-5 last:border-none last:pb-0">
-              <div className="w-24 shrink-0 text-xs font-mono text-slate-500 pt-0.5 tabular-nums flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-teal-700" />
-                {d.document_date}
-              </div>
-              <div className="flex-1 space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">{d.title}</h3>
-                  <button
-                    onClick={() => setPreviewDoc(d)}
-                    className="text-xs font-medium text-teal-800 hover:underline"
-                  >
-                    Inspect Original
-                  </button>
-                </div>
-                <p className="text-xs text-slate-500">
-                  {d.facility_name} · {d.category.replace('_', ' ')} · {d.page_count} page(s)
-                </p>
-              </div>
-            </div>
+          {Object.entries(documents.reduce<Record<string, VaultDocument[]>>((g, d) => { const k = d.document_date.slice(0, 7); (g[k] ||= []).push(d); return g; }, {})).map(([month, docs]) => (
+            <section key={month} aria-label={month}>
+              <h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">{new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h3>
+              <ol className="space-y-4 border-s-2 border-teal-100 ps-4">
+                {docs.map((d) => (
+                  <li key={d.id} className="relative">
+                    <span className="absolute -start-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-600 ring-4 ring-white" />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900">{d.title}</p>
+                        <p className="text-xs text-slate-500 capitalize">{d.document_date} · {d.category.replace('_', ' ')} · {fmtBytes(d.file_size_bytes)}</p>
+                      </div>
+                      <button onClick={() => setPreviewDoc(d)} className="text-xs font-medium text-teal-800 hover:underline">Open original</button>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <SourceChip d={d} />
+                      {d.scan_status && d.scan_status !== 'not_scanned' && <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800"><CheckCircle2 className="w-3 h-3" /> File checked</span>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
           ))}
         </div>
       )}

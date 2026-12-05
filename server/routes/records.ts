@@ -70,7 +70,7 @@ router.get('/', requireAuth, (req: AuthedRequest, res) => {
 
   const docs = db
     .prepare(
-      `SELECT id, patient_id, facility_name, title, category, document_date, mime_type, file_size_bytes, sha256_hash, page_count, verification_status, raw_extracted_text, created_at, enc_version, scan_status, version_no
+      `SELECT id, patient_id, facility_name, title, category, document_date, mime_type, file_size_bytes, sha256_hash, page_count, verification_status, raw_extracted_text, created_at, enc_version, scan_status, version_no, (source_hospital_id IS NOT NULL) AS provider_issued
        FROM medical_documents WHERE patient_id = ? AND deleted_at IS NULL ORDER BY document_date DESC`
     )
     .all(patientId) as Array<{

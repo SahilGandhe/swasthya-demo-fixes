@@ -98,4 +98,15 @@ check('Consent events cannot be edited', blocked);
 blocked = false; try { dbw.prepare("DELETE FROM consent_events WHERE patient_id = ?").run(pid); } catch { blocked = true; }
 check('Consent events cannot be deleted', blocked);
 check('Audit chain still verifies', (await api('/api/admin/system', { token: A })).data?.audit_chain?.ok === true);
+// Metrics, usage and export
+const cm = (await api('/api/admin/consent-metrics', { token: A })).data;
+check('Admin consent metrics are real counts', cm?.requested >= 3 && cm.declined >= 1 && cm.ended_by_time >= 1 && cm.approved_ever >= 2);
+check('Hospital cannot read admin metrics', (await api('/api/admin/consent-metrics', { token: H })).status === 403);
+const hm = (await api('/api/hospital/me', { token: H })).data;
+check('Hospital usage numbers add up', hm?.usage?.requests_sent === 2 && hm.usage.patients_with_uploads === 1 && hm.usage.declined === 1 && hm.usage.ended === 1);
+const csv = await fetch(BASE + '/api/admin/audit-export', { headers: { Authorization: `Bearer ${A}` } });
+const csvText = await csv.text();
+check('Admin audit export is a CSV with a chain footer', csv.status === 200 && /^seq,time_utc/.test(csvText) && /# chain intact/.test(csvText));
+check('Audit export has no document titles', !/CBC|Rx Metformin/.test(csvText));
+check('Hospital cannot export the audit log', (await fetch(BASE + '/api/admin/audit-export', { headers: { Authorization: `Bearer ${H}` } })).status === 403);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

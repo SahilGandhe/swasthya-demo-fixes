@@ -222,7 +222,7 @@ router.post('/upload', ...hospitalOnly, rateLimit(30, 60_000), upload.single('fi
     `[Uploaded by ${h.name} (${detected.mime}, ${req.file.size} bytes).] Notes: ${notes || 'None provided.'}`,
     nowIso, encMeta.wrapped_dek, encMeta.kek_id, scanResult.status, scanResult.detail, req.file.originalname.slice(0, 120)
   );
-  auditEvent({ actor: req.user!.id, action: 'HOSPITAL_UPLOAD', subject: p.patient_id, detail: `${h.name}: ${title}`, ip: req.ip });
+  auditEvent({ actor: req.user!.id, action: 'HOSPITAL_UPLOAD', subject: p.patient_id, detail: `${h.name} doc ${docId}`, ip: req.ip });
   res.status(201).json({ ok: true, document_id: docId });
 });
 
@@ -274,7 +274,17 @@ router.get('/me', ...hospitalOnly, (req: AuthedRequest, res) => {
   const h = myHospital(req);
   if (!h) return res.status(404).json({ error: 'Hospital not found.' });
   const uploads = (db.prepare('SELECT COUNT(*) AS c FROM medical_documents WHERE source_hospital_id = ? AND deleted_at IS NULL').get(h.id) as { c: number }).c;
-  res.json({ hospital: h, staff_name: req.user!.full_name, total_uploads: uploads });
+  expireDueAccess();
+  const cnt = (sql: string, ...a: string[]) => (db.prepare(sql).get(...a) as { c: number }).c;
+  const usage = {
+    patients_with_uploads: cnt('SELECT COUNT(DISTINCT patient_id) AS c FROM medical_documents WHERE source_hospital_id = ? AND deleted_at IS NULL', h.id),
+    requests_sent: cnt('SELECT COUNT(*) AS c FROM access_requests WHERE hospital_id = ?', h.id),
+    waiting: cnt("SELECT COUNT(*) AS c FROM access_requests WHERE hospital_id = ? AND status = 'pending'", h.id),
+    access_active: cnt("SELECT COUNT(*) AS c FROM access_requests WHERE hospital_id = ? AND status = 'approved'", h.id),
+    declined: cnt("SELECT COUNT(*) AS c FROM access_requests WHERE hospital_id = ? AND status = 'denied'", h.id),
+    ended: cnt("SELECT COUNT(*) AS c FROM access_requests WHERE hospital_id = ? AND status = 'revoked'", h.id),
+  };
+  res.json({ hospital: h, staff_name: req.user!.full_name, total_uploads: uploads, usage });
 });
 
 export default router;

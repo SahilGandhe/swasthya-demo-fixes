@@ -14,6 +14,7 @@ import { emailProvider } from '../services/email.ts';
 import { keys } from '../services/keyManagement.ts';
 import { requireAuth, requireRole, type AuthedRequest } from '../middleware/auth.ts';
 import { compressIdleDocuments } from '../services/compression.ts';
+import { expireDueAccess } from '../services/consent.ts';
 
 const router = Router();
 const admin = [requireAuth, requireRole('super_admin')] as const;
@@ -32,6 +33,37 @@ router.get('/overview', ...admin, (_req: AuthedRequest, res) => {
       open_requests: n("SELECT COUNT(*) AS c FROM support_tickets WHERE status IN ('open','in_progress')"),
     },
   });
+});
+
+// Consent funnel for the whole system, straight from the request table. Counts only.
+router.get('/consent-metrics', ...admin, (_req: AuthedRequest, res) => {
+  expireDueAccess();
+  const n = (sql: string) => (db.prepare(sql).get() as { c: number }).c;
+  res.json({
+    requested: n('SELECT COUNT(*) AS c FROM access_requests'),
+    waiting: n("SELECT COUNT(*) AS c FROM access_requests WHERE status = 'pending'"),
+    active_now: n("SELECT COUNT(*) AS c FROM access_requests WHERE status = 'approved'"),
+    approved_ever: n("SELECT COUNT(*) AS c FROM consent_events WHERE event = 'approved'"),
+    declined: n("SELECT COUNT(*) AS c FROM access_requests WHERE status = 'denied'"),
+    stopped_by_patient: n("SELECT COUNT(*) AS c FROM access_requests WHERE status = 'revoked' AND end_reason = 'patient_revoked'"),
+    ended_by_time: n("SELECT COUNT(*) AS c FROM access_requests WHERE status = 'revoked' AND end_reason = 'expired'"),
+    record_list_opens: n("SELECT COUNT(*) AS c FROM consent_events WHERE event = 'records_viewed'"),
+    audit_rows: n('SELECT COUNT(*) AS c FROM audit_chain'),
+  });
+});
+
+// Audit export (CSV). Identifiers and event names only, never medical content. The head hash lets
+// anyone re-check the chain later.
+router.get('/audit-export', ...admin, (req: AuthedRequest, res) => {
+  const rows = db.prepare('SELECT seq, ts, actor_user_id, action, subject, detail, hash FROM audit_chain ORDER BY seq ASC').all() as Array<Record<string, unknown>>;
+  const esc = (v: unknown) => { const t = String(v ?? ''); return /^[=+\-@]/.test(t) ? `"'${t.replace(/"/g, '""')}"` : /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const chain = verifyAuditChain();
+  const lines = ['seq,time_utc,actor,action,subject,detail,hash', ...rows.map((r) => [r.seq, r.ts, r.actor_user_id, r.action, r.subject, r.detail, r.hash].map(esc).join(','))];
+  auditEvent({ actor: req.user!.id, action: 'ADMIN_AUDIT_EXPORT', detail: `${rows.length} rows`, ip: req.ip });
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="swasthya-audit.csv"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(lines.join('\n') + `\n# chain ${chain.ok ? 'intact' : 'BROKEN'}; rows ${chain.rows}; head ${chain.head}\n`);
 });
 
 router.get('/hospitals', ...admin, (_req, res) => {

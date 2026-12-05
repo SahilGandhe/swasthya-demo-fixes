@@ -99,7 +99,7 @@ export const HospitalPortal: React.FC = () => {
 
   const docList = (docs: DocRow[]) => docs.length === 0 ? <p className="text-sm text-slate-500">Nothing here yet.</p> : (
     <ul className="divide-y divide-slate-100">{docs.map((d) => (
-      <li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{d.title}</span> <span className="text-slate-500">· {d.category.replace('_', ' ')} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>
+      <li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{d.title}</span> <span className="text-slate-500">· {catLabel(d.category)} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>
     ))}</ul>
   );
 

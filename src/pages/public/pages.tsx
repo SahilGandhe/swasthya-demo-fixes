@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, CreditCard, FileLock2, KeyRound, QrCode, ScrollText, ShieldCheck, Timer, UserRoundCheck } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Building2, Check, CircleDashed, CreditCard, FileLock2, FileSignature, KeyRound, QrCode, ScrollText, ShieldCheck, Timer, UserRoundCheck } from 'lucide-react';
 
 const Section: React.FC<{ title?: string; children: React.ReactNode; tone?: 'white' | 'tint' }> = ({ title, children, tone = 'white' }) => (
   <section className={tone === 'tint' ? 'bg-[#E9F5F7]' : 'bg-white'}>
@@ -35,10 +35,10 @@ const Steps: React.FC<{ items: Array<[string, string]> }> = ({ items }) => (
 );
 
 const STEPS: Array<[string, string]> = [
-  ['Create your account', 'Sign up with your name, email and a password. You get a Health ID right away.'],
-  ['Add your records', 'Upload reports and prescriptions. They are encrypted when stored.'],
-  ['Create a QR session', 'Choose what to share, for how long, and add an optional PIN.'],
-  ['Show the QR', 'The other person scans it and sees only what you chose. You can revoke it any time.'],
+  ['Identity', 'A patient signs up and gets a Health ID. Hospitals can also create a profile at the front desk with the patient present.'],
+  ['Consent', 'A hospital or insurer asks for access with a reason, the record types it needs and a time. The patient approves, narrows or declines.'],
+  ['Secure access', 'Only approved record types are visible, only until the end date. The patient can stop sharing at any time. QR sharing works the same way for one-off visits.'],
+  ['Audit', 'Every request, approval, decline, expiry and record-list open is saved. The patient sees it in Access history.'],
 ];
 
 export const HomePage: React.FC = () => (
@@ -48,10 +48,14 @@ export const HomePage: React.FC = () => (
       <div aria-hidden className="pointer-events-none absolute -left-24 bottom-0 h-64 w-64 rounded-full bg-[#2DD4BF]/15 blur-3xl" />
       <div className="relative mx-auto max-w-6xl px-5 py-14 sm:py-20 grid gap-10 lg:grid-cols-2 items-center">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#087F8C]/20 bg-white px-3 py-1 text-xs font-semibold text-[#087F8C]"><ShieldCheck className="h-3.5 w-3.5" /> You choose who sees what</span>
-          <h1 className="mt-4 text-3xl sm:text-5xl font-bold leading-tight text-[#123047]">Your health records. Shared only when you say so.</h1>
-          <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-xl">SWASTHYA keeps your records in one place and gives you a Health ID with a QR code. When someone needs to see something, you create a short-lived QR session with exactly what you want to show.</p>
-          <Cta />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#087F8C]/20 bg-white px-3 py-1 text-xs font-semibold text-[#087F8C]"><ShieldCheck className="h-3.5 w-3.5" /> Patient-controlled access</span>
+          <h1 className="mt-4 text-3xl sm:text-5xl font-bold leading-tight text-[#123047]">Secure health records. Clear patient control.</h1>
+          <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-xl">SWASTHYA gives patients a Health ID and a private record vault. Hospitals add reports and ask for access with a reason. The patient decides, and every step is recorded.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/login?tab=register" className="rounded-lg bg-[#087F8C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#066b76]">For patients</Link>
+            <Link to="/for-hospitals" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">For hospitals</Link>
+            <Link to="/login" className="px-3 py-3 text-sm font-semibold text-[#087F8C] hover:underline">Try the demo</Link>
+          </div>
         </div>
         <div className="rounded-3xl bg-gradient-to-br from-[#123047] via-[#0d4a5c] to-[#087F8C] p-6 text-white shadow-2xl ring-1 ring-white/10 lg:-rotate-2 transition-transform hover:rotate-0 max-w-md w-full justify-self-center lg:justify-self-end">
           <p className="text-xs text-slate-300">Example card (not a real person)</p>
@@ -64,29 +68,74 @@ export const HomePage: React.FC = () => (
         </div>
       </div>
     </div>
+    <Section title="How it works" tone="tint"><Steps items={STEPS} /></Section>
     <Section title="What you get">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card icon={CreditCard} title="A Digital Health ID" text="A permanent Health ID and a card you can download or print." />
-        <Card icon={FileLock2} title="Encrypted records" text="Your documents are encrypted at rest and only you can open them." />
-        <Card icon={QrCode} title="QR sharing" text="Share chosen details with a QR that expires and can be revoked." />
-        <Card icon={ScrollText} title="An access history" text="See every time a link was opened, or blocked." />
+        <Card icon={FileLock2} title="Encrypted records" text="Documents are encrypted when stored. Each file has its own key." />
+        <Card icon={FileSignature} title="Consent you control" text="Every request says who, why, which records and for how long. Access ends by itself." />
+        <Card icon={ScrollText} title="Access history" text="See every request, approval, expiry and every time something was opened or blocked." />
       </div>
     </Section>
-    <Section title="How it works" tone="tint"><Steps items={STEPS} /></Section>
-    <Section title="You stay in control">
-      <ul className="grid gap-3 sm:grid-cols-2 text-sm text-slate-700">
-        {['Nobody sees anything until you create a session.', 'The QR holds a random link, never your health data.', 'Every session has an expiry, from 5 minutes to 30 days.', 'Add a PIN so a stolen photo of the QR is not enough.', 'Revoke one session or all sessions in one tap.', 'No ads and no selling of your data.'].map((t) => (
-          <li key={t} className="flex gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0 text-[#087F8C]" />{t}</li>
-        ))}
-      </ul>
-      <Cta />
+    <Section title="Who uses it" tone="tint">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card icon={UserRoundCheck} title="Patients" text="Keep records in one place. Share by QR for a visit, or approve a hospital's request. Take access back any time." />
+        <Card icon={Building2} title="Hospitals and clinics" text="Create a profile at the front desk, add reports, and ask the patient for wider access with a clear reason. Until the patient approves, you see only what you added." />
+        <Card icon={ShieldCheck} title="Insurers" text="Ask for access to a document list for a claim. You never see the files, and only after the patient approves." />
+      </div>
+    </Section>
+    <Section title="Where the product stands">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-sm font-semibold text-[#123047]">Built and working</p>
+          <ul className="mt-3 space-y-2 text-sm text-slate-700">
+            {['Health ID and health card', 'Encrypted record vault, with a timeline and source labels', 'QR sharing with expiry, optional PIN and revoke', 'Consent requests with purpose, record types and duration', 'Access history and a tamper-evident audit log', 'Hospital and insurer desks'].map((t) => <li key={t} className="flex gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0 text-[#087F8C]" />{t}</li>)}
+          </ul>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-sm font-semibold text-[#123047]">Planned, not built yet</p>
+          <ul className="mt-3 space-y-2 text-sm text-slate-700">
+            {['FHIR and ABDM integration (not built, not certified)', 'Family and caregiver access', 'Independent security audit', 'Staff accounts and roles inside a hospital'].map((t) => <li key={t} className="flex gap-2"><CircleDashed className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />{t}</li>)}
+          </ul>
+          <p className="mt-3 text-xs text-slate-500">SWASTHYA is in active development. Please use sample data for now, not real medical records.</p>
+        </div>
+      </div>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link to="/login?tab=register" className="rounded-lg bg-[#087F8C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#066b76]">Create your Health ID</Link>
+        <Link to="/contact?topic=pilot" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">Hospital? Request a pilot</Link>
+      </div>
+    </Section>
+  </>
+);
+
+export const ForHospitalsPage: React.FC = () => (
+  <>
+    <PageHead title="For hospitals and clinics" lead="Add reports for your patients and ask for wider access the right way: with a reason, and with the patient's yes." />
+    <Section>
+      <Steps items={[
+        ['Register', 'Create a hospital account. It is free. Insurers have their own sign-up.'],
+        ['Find or create a patient', 'Look up a Health ID, or create a profile at the front desk with the patient present. New profiles get a quick manual review before uploads open.'],
+        ['Add reports', 'Upload PDF, PNG or JPG reports. Files are checked and stored encrypted. You always see what you added.'],
+        ['Ask for access', 'To see more than your own reports, say why, pick the record types and a time (1 to 90 days). The patient decides.'],
+      ]} />
+      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        <Card icon={ShieldCheck} title="No access without a yes" text="Until the patient approves, you see only the reports your hospital added." />
+        <Card icon={Timer} title="Access ends by itself" text="When the time is up, access stops. You can ask again." />
+        <Card icon={ScrollText} title="Everything is recorded" text="Your requests and every time you open a record list are saved and shown to the patient." />
+      </div>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link to="/hospital/register" className="rounded-lg bg-[#087F8C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#066b76]">Register your hospital</Link>
+        <Link to="/insurer/register" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">Register as an insurer</Link>
+        <Link to="/contact?topic=pilot" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">Request a pilot</Link>
+      </div>
+      <p className="mt-6 max-w-2xl text-xs text-slate-500">SWASTHYA is in active development. It does not replace your hospital software. Please use sample data while you try it.</p>
     </Section>
   </>
 );
 
 export const HowItWorksPage: React.FC = () => (
   <>
-    <PageHead title="How it works" lead="Four steps from sign-up to a secure share." />
+    <PageHead title="How it works" lead="Identity, consent, secure access and audit." />
     <Section><Steps items={STEPS} /><Cta /></Section>
   </>
 );
@@ -137,11 +186,12 @@ export const PrivacySecurityPage: React.FC = () => (
         <Card icon={FileLock2} title="Encrypted storage" text="Documents are encrypted with AES-256-GCM before they are written to disk, each with its own key." />
         <Card icon={KeyRound} title="Protected sign-in" text="Passwords are hashed. Sessions use secure cookies. Optional two-step sign-in with an authenticator app." />
         <Card icon={QrCode} title="Hashed QR tokens" text="We store only a hash of each QR token, so a database leak cannot be used to open a link." />
-        <Card icon={ScrollText} title="Audit trail" text="Account and sharing actions are recorded in a tamper-evident log." />
+        <Card icon={ScrollText} title="Audit trail" text="Account, sharing and consent actions are recorded in a tamper-evident log. Consent events cannot be edited or deleted." />
+        <Card icon={FileSignature} title="Consent with an end date" text="Hospitals and insurers must give a reason, record types and a duration. Access stops by itself, and you can stop it sooner." />
         <Card icon={ShieldCheck} title="Limits on abuse" text="Sign-in, uploads and viewer links are rate limited. Uploads are scanned." />
         <Card icon={UserRoundCheck} title="Admins can't read records" text="Administrators manage accounts and support. They do not see your medical content." />
       </div>
-      <p className="mt-6 max-w-2xl text-sm text-slate-600">No system is perfectly secure. If you find a problem, please tell us on the <Link to="/contact" className="text-[#087F8C] font-semibold underline">contact page</Link>.</p>
+      <p className="mt-6 max-w-2xl text-sm text-slate-600">Not done yet: an independent security audit, and FHIR or ABDM integration. We do not claim either. No system is perfectly secure. If you find a problem, please tell us on the <Link to="/contact" className="text-[#087F8C] font-semibold underline">contact page</Link>.</p>
     </Section>
   </>
 );
@@ -161,7 +211,8 @@ export const AboutPage: React.FC = () => (
 );
 
 export const ContactPage: React.FC = () => {
-  const [f, setF] = useState({ name: '', email: '', message: '' });
+  const [sp] = useSearchParams();
+  const [f, setF] = useState({ name: '', email: '', message: sp.get('topic') === 'pilot' ? 'I would like to try SWASTHYA at my clinic or hospital. ' : '' });
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
   const [err, setErr] = useState<string | null>(null);
   const cls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';

@@ -151,6 +151,11 @@ export const LoginPage: React.FC = () => {
                   <label className="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" className="mt-0.5" checked={reg.id_consent} onChange={(e) => setReg({ ...reg, id_consent: e.target.checked })} required />
                     <span>I agree to use this ID only to make sure I have one profile. SWASTHYA keeps only the last 4 digits and a one-way code, never the full number.</span></label>
                 </div>
+                <ul className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
+                  <li>We keep only what you give us. Your documents are stored encrypted.</li>
+                  <li>Nobody sees your records unless you share by QR or approve a request.</li>
+                  <li>You can see who asked or looked, and stop sharing at any time.</li>
+                </ul>
                 <p className="text-xs text-slate-500">By creating an account you agree to the <Link to="/terms" className="underline">terms</Link> and <Link to="/privacy-policy" className="underline">privacy policy</Link>.</p>
                 {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
                 <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] py-3 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Create account</button>

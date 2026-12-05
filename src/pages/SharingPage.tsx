@@ -68,7 +68,7 @@ export const SharingPage: React.FC = () => {
     <div className="space-y-6 max-w-5xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[#123047]">QR Access</h1>
+          <h1 className="text-2xl font-bold text-[#123047]">Share records</h1>
           <p className="text-sm text-slate-600 mt-1 max-w-2xl">
             Create a QR link that shows only what you choose, for a time you choose. You can switch it off at any moment, and you can see every time it was used.
           </p>

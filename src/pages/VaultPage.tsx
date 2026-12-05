@@ -30,7 +30,8 @@ const SourceChip: React.FC<{ d: VaultDocument }> = ({ d }) => (
   <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${d.provider_issued ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>{sourceLabel(d)}</span>
 );
 
-const fmtBytes = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
+const fmtBytes = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
+const CATNAME: Record<string, string> = { lab_report: 'Lab report', prescription: 'Prescription', discharge_summary: 'Discharge summary', radiology_dicom: 'Radiology', consultation_note: 'Consultation note' };
 
 export const VaultPage: React.FC = () => {
   const { i18n } = useTranslation();
@@ -433,7 +434,7 @@ export const VaultPage: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-slate-900">{d.title}</p>
-                        <p className="text-xs text-slate-500 capitalize">{d.document_date} · {d.category.replace('_', ' ')} · {fmtBytes(d.file_size_bytes)}</p>
+                        <p className="text-xs text-slate-500 capitalize">{d.document_date} · {CATNAME[d.category] ?? d.category} · {fmtBytes(d.file_size_bytes)}</p>
                       </div>
                       <button onClick={() => setPreviewDoc(d)} className="text-xs font-medium text-teal-800 hover:underline">Open original</button>
                     </div>

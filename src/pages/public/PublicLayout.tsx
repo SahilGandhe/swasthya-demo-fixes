@@ -6,6 +6,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 
 const LINKS = [
   { to: '/how-it-works', label: 'How it works' },
+  { to: '/for-hospitals', label: 'For hospitals' },
   { to: '/digital-health-id', label: 'Digital Health ID' },
   { to: '/qr-health-access', label: 'QR Health Access' },
   { to: '/privacy-security', label: 'Privacy & Security' },
@@ -75,7 +76,7 @@ export const PublicLayout: React.FC = () => {
           <div>
             <p className="text-sm font-semibold text-white">Product</p>
             <ul className="mt-3 space-y-2 text-sm">
-              {LINKS.slice(0, 4).map((l) => <li key={l.to}><Link className="hover:text-white" to={l.to}>{l.label}</Link></li>)}
+              {LINKS.slice(0, 5).map((l) => <li key={l.to}><Link className="hover:text-white" to={l.to}>{l.label}</Link></li>)}
             </ul>
           </div>
           <div>

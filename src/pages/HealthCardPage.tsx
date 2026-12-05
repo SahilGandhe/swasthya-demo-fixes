@@ -95,7 +95,7 @@ export const HealthCardPage: React.FC = () => {
         <button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#123047] hover:bg-slate-50"><Printer className="w-4 h-4" /> Print</button>
       </div>
       <p className="text-xs text-slate-500 no-print">
-        The card QR opens your name, Health ID, date of birth, emergency contact, blood group and allergies, for 30 days. You can revoke it any time from QR Access. For security the QR is shown only when you create it, so make a new one if you need it again.
+        The card QR opens your name, Health ID, date of birth, emergency contact, blood group and allergies, for 30 days. You can revoke it any time from Share records. For security the QR is shown only when you create it, so make a new one if you need it again.
       </p>
     </div>
   );

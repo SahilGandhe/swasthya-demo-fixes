@@ -24,7 +24,7 @@ const resources = {
         compare: 'Report Comparison',
         companion: 'AI Companion',
         family: 'Family Vault',
-        sharing: 'QR Access',
+        sharing: 'Share records',
         account: 'Account security',
         services: 'Services & Support',
         billing: 'Plans & Billing',

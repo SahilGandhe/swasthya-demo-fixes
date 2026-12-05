@@ -83,7 +83,7 @@ export const InsurerPortal: React.FC = () => {
             <div><p className="mb-1 text-sm font-semibold text-[#123047]">Documents the patient allowed you to see</p>
               {p.grant && <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Allowed by the patient: {p.grant.categories.map(catLabel).join(', ')}. Ends {fmtExpiry(p.grant.expires_at)}.</p>}
               {p.documents.length === 0 ? <p className="text-sm text-slate-500">No documents yet.</p> : (
-                <ul className="divide-y divide-slate-100">{p.documents.map((d) => (<li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{d.title}</span> <span className="text-slate-500">· {d.category.replace('_', ' ')} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>))}</ul>
+                <ul className="divide-y divide-slate-100">{p.documents.map((d) => (<li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{d.title}</span> <span className="text-slate-500">· {catLabel(d.category)} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>))}</ul>
               )}
               <p className="mt-2 text-xs text-slate-500">This is a list only. File contents are not shown to insurers.</p>
             </div>

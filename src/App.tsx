@@ -78,6 +78,7 @@ export default function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Pub.HomePage />} />
           <Route path="/how-it-works" element={<Pub.HowItWorksPage />} />
+          <Route path="/for-hospitals" element={<Pub.ForHospitalsPage />} />
           <Route path="/digital-health-id" element={<Pub.HealthIdPage />} />
           <Route path="/qr-health-access" element={<Pub.QrAccessPage />} />
           <Route path="/privacy-security" element={<Pub.PrivacySecurityPage />} />

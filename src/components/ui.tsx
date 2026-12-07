@@ -4,9 +4,9 @@ import { Link } from 'react-router-dom';
 export const StatCard: React.FC<{ icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode; hint?: string; to?: string; tone?: 'blue' | 'green' | 'amber' | 'slate' }> = ({ icon: Icon, label, value, hint, to, tone = 'blue' }) => {
   const tones = { blue: 'bg-[#E8F0FD] text-[#1769E8]', green: 'bg-emerald-50 text-emerald-700', amber: 'bg-amber-50 text-amber-700', slate: 'bg-slate-100 text-slate-600' };
   const inner = (
-    <div className="flex items-start gap-3">
-      <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}><Icon className="h-5 w-5" /></span>
-      <div className="min-w-0"><p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-0.5 text-2xl font-bold text-[#102447] leading-tight">{value}</p>{hint && <p className="mt-0.5 text-[11px] text-slate-500">{hint}</p>}</div>
+    <div className="flex flex-col items-start gap-2 sm:flex-row sm:gap-3">
+      <span className={`inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}><Icon className="h-5 w-5" /></span>
+      <div className="min-w-0"><p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-0.5 whitespace-nowrap text-2xl font-bold text-[#102447] leading-tight">{value}</p>{hint && <p className="mt-0.5 text-[11px] text-slate-500">{hint}</p>}</div>
     </div>
   );
   const cls = 'block rounded-xl border border-slate-200 bg-white p-4 shadow-sm';

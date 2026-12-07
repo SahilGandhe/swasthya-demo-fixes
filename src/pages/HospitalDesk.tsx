@@ -21,12 +21,12 @@ const PatientTable: React.FC<{ rows: Pt[]; limit?: number }> = ({ rows, limit })
   if (list.length === 0) return <div className="flex flex-col items-center gap-2 rounded-lg bg-slate-50 p-6 text-center"><Users className="h-8 w-8 text-[#9CC3FA]" /><p className="text-sm text-slate-600">No patients yet. Create a profile or upload a report for a Health ID and they appear here.</p></div>;
   return (
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-      <thead><tr className="border-b border-slate-200 text-xs text-slate-500"><th className="py-2 pr-3 font-semibold">Patient</th><th className="py-2 pr-3 font-semibold">Health ID</th><th className="py-2 pr-3 font-semibold">Reports</th><th className="py-2 pr-3 font-semibold">Last upload</th><th className="py-2 font-semibold">Access</th></tr></thead>
+      <thead><tr className="border-b border-slate-200 text-xs text-slate-500"><th className="py-2 pr-3 font-semibold">Patient</th><th className="py-2 pr-3 font-semibold">Health ID</th><th className="py-2 pr-3 font-semibold">Reports</th><th className="hidden py-2 pr-3 font-semibold sm:table-cell">Last upload</th><th className="py-2 font-semibold">Access</th></tr></thead>
       <tbody>{list.map((r) => (
         <tr key={r.health_id} className="border-b border-slate-100">
           <td className="py-2.5 pr-3 font-medium text-[#102447]">{r.full_name}</td>
-          <td className="py-2.5 pr-3"><Link className="font-mono text-xs text-[#1769E8] hover:underline" to={`/hospital/patients?id=${r.health_id}`}>{r.health_id}</Link></td>
-          <td className="py-2.5 pr-3 text-slate-600">{r.uploads}</td><td className="py-2.5 pr-3 text-slate-600">{dt(r.last_upload)}</td>
+          <td className="py-2.5 pr-3"><Link className="whitespace-nowrap font-mono text-xs text-[#1769E8] hover:underline" to={`/hospital/patients?id=${r.health_id}`}>{r.health_id}</Link></td>
+          <td className="py-2.5 pr-3 text-slate-600">{r.uploads}</td><td className="hidden py-2.5 pr-3 text-slate-600 sm:table-cell">{dt(r.last_upload)}</td>
           <td className="py-2.5"><span className="rounded-full bg-[#E8F0FD] px-2.5 py-0.5 text-xs font-semibold text-[#1257C4]">{ACCESS[r.access] ?? r.access}</span></td>
         </tr>))}</tbody></table></div>
   );

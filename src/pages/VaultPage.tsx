@@ -312,9 +312,9 @@ export const VaultPage: React.FC<{ presetCategory?: string; title?: string }> = 
       </div>
 
       <div className="flex flex-wrap items-end gap-3 text-xs">
-        <div role="group" aria-label="Source" className="flex gap-1.5">
+        <div role="group" aria-label="Source" className="flex flex-wrap gap-1.5">
           {([['all', 'Any source'], ['you', 'Uploaded by you'], ['provider', 'Added by a hospital']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setSource(k)} aria-pressed={source === k} className={`px-3 py-1.5 rounded-lg font-medium border ${source === k ? 'bg-blue-50 border-blue-300 text-blue-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{l}</button>
+            <button key={k} onClick={() => setSource(k)} aria-pressed={source === k} className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium border whitespace-nowrap ${source === k ? 'bg-blue-50 border-blue-300 text-blue-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{l}</button>
           ))}
         </div>
         <label className="text-slate-600">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="ms-1 rounded-lg border border-slate-200 px-2 py-1" /></label>

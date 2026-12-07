@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { FileUp, Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { BrandLogo } from '../components/BrandLogo';
@@ -50,7 +50,7 @@ interface DocRow { id: string; title: string; category: string; document_date: s
 interface Lookup { health_id: string; full_name: string; date_of_birth: string; gender: string; blood_group: string; claimed: boolean; govt_id_on_file: string | null; access: string; my_uploads: DocRow[]; all_documents: DocRow[]; profile_status?: string; grant?: { purpose: string; categories: string[]; expires_at: string | null } | null; last_request?: { status: string; end_reason: string | null } | null }
 interface Me { hospital: { name: string; city: string }; staff_name: string; total_uploads: number; usage?: { patients_with_uploads: number; requests_sent: number; waiting: number; access_active: number; declined: number; ended: number } }
 
-export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean }> = ({ heading, showStats = true }) => {
+export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean; uploadOnly?: boolean }> = ({ heading, showStats = true, uploadOnly = false }) => {
   const { pushToast } = useAuthStore();
   const [sp] = useSearchParams();
   const [me, setMe] = useState<Me | null>(null);
@@ -109,7 +109,7 @@ export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean }>
     <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-xl font-bold text-[#102447]">{heading ?? (me ? me.hospital.name : 'Hospital desk')}</h1>
-        <p className="text-sm text-slate-600">{me ? `${me.hospital.city} · signed in as ${me.staff_name} · ${me.total_uploads} reports uploaded` : ''}</p>
+        <p className="text-sm text-slate-600">{uploadOnly ? 'Find the patient by Health ID, then add a PDF, PNG or JPG report to their profile.' : heading ? '' : me ? `${me.hospital.city} · signed in as ${me.staff_name} · ${me.total_uploads} ${me.total_uploads === 1 ? 'report' : 'reports'} uploaded` : ''}</p>
       </div>
       {showStats && me?.usage && (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -120,7 +120,7 @@ export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean }>
       )}
       <div className="flex gap-2">
         <button onClick={() => { setView('lookup'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'lookup' ? 'bg-[#1769E8] text-white' : 'bg-white border border-slate-300 text-[#102447]'}`}>Find patient</button>
-        <button onClick={() => { setView('create'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'create' ? 'bg-[#1769E8] text-white' : 'bg-white border border-slate-300 text-[#102447]'}`}>New patient</button>
+        {!uploadOnly && <button onClick={() => { setView('create'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'create' ? 'bg-[#1769E8] text-white' : 'bg-white border border-slate-300 text-[#102447]'}`}>New patient</button>}
       </div>
       {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
 
@@ -147,6 +147,7 @@ export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean }>
             <input aria-label="Health ID" className={inputCls} placeholder="Health ID, like SW-XXXX" value={hid} onChange={(e) => setHid(e.target.value)} required />
             <button className={btnCls} disabled={busy}>Find</button>
           </form>
+          {!p && uploadOnly && !busy && <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#9CC3FA] bg-white p-10 text-center"><FileUp className="h-10 w-10 text-[#1769E8]" /><p className="text-sm font-semibold text-[#102447]">Enter a Health ID to start</p><p className="text-xs text-slate-500">Uploads open once the patient profile is approved.</p></div>}
           {p && (
             <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5">
               <div>

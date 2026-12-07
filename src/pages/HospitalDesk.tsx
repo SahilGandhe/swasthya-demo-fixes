@@ -89,7 +89,7 @@ export const HospitalPatients: React.FC = () => {
     </div>
   );
 };
-export const HospitalUpload: React.FC = () => <HospitalPortal heading="Upload Reports" showStats={false} />;
+export const HospitalUpload: React.FC = () => <HospitalPortal heading="Upload Reports" showStats={false} uploadOnly />;
 
 export const HospitalScan: React.FC = () => {
   const nav = useNavigate();

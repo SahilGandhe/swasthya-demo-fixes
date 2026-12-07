@@ -340,7 +340,7 @@ export const VaultPage: React.FC<{ presetCategory?: string; title?: string }> = 
                 <h3 className="text-sm font-semibold text-slate-900 leading-snug">{d.title}</h3>
                 <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">{formatRegionalDate(d.document_date, i18n.language)}</span>
               </div>
-              <p className="text-xs text-slate-500 capitalize">{d.category.replace('_', ' ')} · {d.facility_name}</p>
+              <p className="text-xs text-slate-500 capitalize">{CATNAME[d.category] ?? d.category} · {d.facility_name}</p>
               <SourceChip d={d} />
               <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800 font-medium capitalize">
@@ -386,7 +386,7 @@ export const VaultPage: React.FC<{ presetCategory?: string; title?: string }> = 
               {documents.map((d) => (
                 <tr key={d.id} className="hover:bg-slate-50">
                   <td className="py-3 px-4 font-medium text-slate-900">{d.title}</td>
-                  <td className="py-3 px-4 text-slate-600 capitalize">{d.category.replace('_', ' ')}</td>
+                  <td className="py-3 px-4 text-slate-600 capitalize">{CATNAME[d.category] ?? d.category}</td>
                   <td className="py-3 px-4 text-slate-600">{d.facility_name}</td>
                   <td className="py-3 px-4 text-slate-600 tabular-nums whitespace-nowrap">
                     {formatRegionalDate(d.document_date, i18n.language)}

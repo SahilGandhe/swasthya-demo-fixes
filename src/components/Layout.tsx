@@ -19,6 +19,14 @@ import {
   Info,
   KeyRound,
   History,
+  CalendarDays,
+  Pill,
+  FlaskConical,
+  ScanLine,
+  Upload,
+  BarChart3,
+  UserCog,
+  Settings,
 } from 'lucide-react';
 import { useAuthStore, type UserRole } from '../store/useAuthStore';
 import { ProfileBanner } from './ProfileBanner';
@@ -34,16 +42,25 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/patient', label: 'Dashboard', icon: LayoutDashboard, roles: ['patient'] },
   { to: '/vault', label: 'My Records', icon: FileText, roles: ['patient'] },
+  { to: '/appointments', label: 'Appointments', icon: CalendarDays, roles: ['patient'] },
+  { to: '/prescriptions', label: 'Prescriptions', icon: Pill, roles: ['patient'] },
+  { to: '/lab-reports', label: 'Lab Reports', icon: FlaskConical, roles: ['patient'] },
+  { to: '/health-card', label: 'Health ID', icon: CreditCard, roles: ['patient'] },
   { to: '/sharing', label: 'Share records', icon: QrCode, roles: ['patient'] },
-  { to: '/health-card', label: 'Health Card', icon: CreditCard, roles: ['patient'] },
+  { to: '/approvals', label: 'Approvals', icon: ShieldCheck, roles: ['patient'] },
+  { to: '/access-history', label: 'Access history', icon: History, roles: ['patient'] },
   { to: '/profile', label: 'Health Profile', icon: UserRound, roles: ['patient'] },
   { to: '/support', label: 'Help & Support', icon: LifeBuoy, roles: ['patient'] },
   { to: '/insurer', label: 'Insurer Desk', icon: Activity, roles: ['insurer'] },
-  { to: '/approvals', label: 'Approvals', icon: ShieldCheck, roles: ['patient'] },
-  { to: '/access-history', label: 'Access history', icon: History, roles: ['patient'] },
-  { to: '/hospital', label: 'Hospital Desk', icon: Activity, roles: ['hospital'] },
+  { to: '/hospital', label: 'Hospital Dashboard', icon: LayoutDashboard, roles: ['hospital'] },
+  { to: '/hospital/patients', label: 'Patient Management', icon: Users, roles: ['hospital'] },
+  { to: '/hospital/appointments', label: 'Appointments', icon: CalendarDays, roles: ['hospital'] },
+  { to: '/hospital/scan', label: 'Scan QR', icon: ScanLine, roles: ['hospital'] },
+  { to: '/hospital/upload', label: 'Upload Reports', icon: Upload, roles: ['hospital'] },
+  { to: '/hospital/analytics', label: 'Analytics', icon: BarChart3, roles: ['hospital'] },
+  { to: '/hospital/staff', label: 'Staff Management', icon: UserCog, roles: ['hospital'] },
   { to: '/super-admin', label: 'Admin Panel', icon: Activity, roles: ['super_admin'] },
-  { to: '/account', label: 'Account Security', icon: KeyRound, roles: ['patient', 'super_admin', 'hospital', 'insurer'] },
+  { to: '/account', label: 'Settings', icon: Settings, roles: ['patient', 'super_admin', 'hospital', 'insurer'] },
 ];
 
 export const Layout: React.FC = () => {
@@ -55,7 +72,7 @@ export const Layout: React.FC = () => {
   if (!user) return null;
 
   const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
-  const currentNav = visibleNav.find((n) => location.pathname.startsWith(n.to));
+  const currentNav = [...visibleNav].sort((x, y) => y.to.length - x.to.length).find((n) => location.pathname === n.to || location.pathname.startsWith(n.to + '/'));
   const breadcrumbLabel = currentNav ? currentNav.label : 'Dashboard';
 
   const handleSignOut = () => {
@@ -92,6 +109,7 @@ export const Layout: React.FC = () => {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
                     isActive
@@ -147,7 +165,7 @@ export const Layout: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1769E8] bg-[#E8F0FD] border border-[#C9DBFA] rounded-lg hover:bg-[#D6E4FC] whitespace-nowrap"
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>Health Card</span>
+                <span>Health ID</span>
               </button>
             )}
           </div>
@@ -179,6 +197,7 @@ export const Layout: React.FC = () => {
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    end
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       `flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium ${
@@ -216,13 +235,14 @@ export const Layout: React.FC = () => {
             { to: '/vault', label: 'Records', icon: FileText },
             { to: '/sharing', label: 'Share records', icon: QrCode },
             { to: '/approvals', label: 'Approvals', icon: ShieldCheck },
-            { to: '/health-card', label: 'Card', icon: CreditCard },
+            { to: '/health-card', label: 'Health ID', icon: CreditCard },
           ].map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
+                end
                 className={({ isActive }) =>
                   `flex flex-col items-center gap-0.5 px-2.5 py-1 rounded text-[11px] font-medium min-h-[44px] justify-center ${
                     isActive ? 'text-[#1769E8]' : 'text-slate-500'

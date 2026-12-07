@@ -184,6 +184,26 @@ export function runEnterpriseMigrations() {
     CREATE TRIGGER IF NOT EXISTS consent_events_no_delete BEFORE DELETE ON consent_events BEGIN SELECT RAISE(ABORT, 'consent_events is append-only'); END;
   `);
 
+  // Appointments (patient requests a slot, hospital confirms or declines) and hospital staff roles.
+  addColumn('users', 'staff_role', 'TEXT');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS appointments (
+      id TEXT PRIMARY KEY,
+      patient_id TEXT NOT NULL,
+      hospital_id TEXT NOT NULL,
+      requested_date TEXT NOT NULL,
+      requested_time TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'requested',
+      hospital_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      decided_at TEXT,
+      decided_by TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_appt_patient ON appointments(patient_id, requested_date);
+    CREATE INDEX IF NOT EXISTS idx_appt_hospital ON appointments(hospital_id, requested_date);
+  `);
+
   db.prepare('INSERT OR IGNORE INTO schema_migrations (id, applied_at) VALUES (?, ?)').run(
     '2026-11-28-enterprise-layer',
     new Date().toISOString()

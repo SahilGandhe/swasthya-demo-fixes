@@ -17,6 +17,7 @@ import adminRoutes from './server/routes/admin.ts';
 import { patientRouter as sharingRoutes, accessRouter as accessRoutes } from './server/routes/sharing.ts';
 import publicRoutes from './server/routes/public.ts';
 import hospitalRoutes from './server/routes/hospital.ts';
+import appointmentRoutes from './server/routes/appointments.ts';
 import { compressIdleDocuments } from './server/services/compression.ts';
 import insurerRoutes from './server/routes/insurer.ts';
 import meRoutes from './server/routes/me.ts';
@@ -147,6 +148,7 @@ async function startServer() {
   app.use('/api/me', meRoutes);
   app.use('/api/public', publicRoutes);
 app.use('/api/hospital', hospitalRoutes);
+  app.use('/api/appointments', appointmentRoutes);
 app.use('/api/insurer', insurerRoutes);
 
   // Unknown API routes return JSON instead of falling through to the HTML app shell.

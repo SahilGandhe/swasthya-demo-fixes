@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
@@ -50,8 +50,9 @@ interface DocRow { id: string; title: string; category: string; document_date: s
 interface Lookup { health_id: string; full_name: string; date_of_birth: string; gender: string; blood_group: string; claimed: boolean; govt_id_on_file: string | null; access: string; my_uploads: DocRow[]; all_documents: DocRow[]; profile_status?: string; grant?: { purpose: string; categories: string[]; expires_at: string | null } | null; last_request?: { status: string; end_reason: string | null } | null }
 interface Me { hospital: { name: string; city: string }; staff_name: string; total_uploads: number; usage?: { patients_with_uploads: number; requests_sent: number; waiting: number; access_active: number; declined: number; ended: number } }
 
-export const HospitalPortal: React.FC = () => {
+export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean }> = ({ heading, showStats = true }) => {
   const { pushToast } = useAuthStore();
+  const [sp] = useSearchParams();
   const [me, setMe] = useState<Me | null>(null);
   const [hid, setHid] = useState('');
   const [p, setP] = useState<Lookup | null>(null);
@@ -64,7 +65,8 @@ export const HospitalPortal: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
 
   const loadMe = () => apiFetch<Me>('/api/hospital/me').then(setMe).catch(() => {});
-  useEffect(() => { document.title = 'Hospital desk | SWASTHYA'; loadMe(); }, []);
+  useEffect(() => { document.title = 'Hospital desk | SWASTHYA'; loadMe(); const q = sp.get('id'); if (q) { setHid(q); look(q); } // eslint-disable-next-line
+  }, []);
 
   const look = async (id = hid) => {
     setBusy(true); setErr(null); setP(null);
@@ -104,12 +106,12 @@ export const HospitalPortal: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-xl font-bold text-[#102447]">{me ? me.hospital.name : 'Hospital desk'}</h1>
+        <h1 className="text-xl font-bold text-[#102447]">{heading ?? (me ? me.hospital.name : 'Hospital desk')}</h1>
         <p className="text-sm text-slate-600">{me ? `${me.hospital.city} · signed in as ${me.staff_name} · ${me.total_uploads} reports uploaded` : ''}</p>
       </div>
-      {me?.usage && (
+      {showStats && me?.usage && (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([['Reports uploaded', me.total_uploads], ['Patients with reports', me.usage.patients_with_uploads], ['Access requests sent', me.usage.requests_sent], ['Waiting / active now', `${me.usage.waiting} / ${me.usage.access_active}`]] as Array<[string, string | number]>).map(([l, v]) => (
             <div key={l} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-500">{l}</dt><dd className="mt-0.5 text-xl font-bold text-[#102447]">{v}</dd></div>

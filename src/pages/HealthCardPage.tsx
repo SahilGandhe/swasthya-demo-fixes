@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Loader2, Printer, QrCode } from 'lucide-react';
+import { Download, Link2, Loader2, Printer, QrCode } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { BrandLogo } from '../components/BrandLogo';
 import { fmtDate, initials, type Profile } from '../lib/profile';
 
-interface Created { qr_data_url: string; expires_at: string }
+interface Created { qr_data_url: string; expires_at: string; url?: string }
 
 export const HealthCardPage: React.FC = () => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [qr, setQr] = useState<Created | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -29,7 +30,7 @@ export const HealthCardPage: React.FC = () => {
           expires_in_minutes: 43200, consent: true,
         }),
       });
-      setQr(c); await load();
+      setQr(c); setCopied(false); await load();
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create the card QR.'); }
     finally { setBusy(false); }
   };
@@ -92,6 +93,7 @@ export const HealthCardPage: React.FC = () => {
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />} {qr ? 'Make a new card QR' : 'Create card QR'}
         </button>
         <button onClick={download} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#102447] hover:bg-slate-50"><Download className="w-4 h-4" /> Download</button>
+        {qr?.url && <button onClick={() => { navigator.clipboard?.writeText(qr.url!).then(() => setCopied(true)).catch(() => setError('Could not copy the link.')); }} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#102447] hover:bg-slate-50"><Link2 className="w-4 h-4" /> {copied ? 'Link copied' : 'Copy share link'}</button>}
         <button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#102447] hover:bg-slate-50"><Printer className="w-4 h-4" /> Print</button>
       </div>
       <p className="text-xs text-slate-500 no-print">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { HospitalArt } from '../../components/HospitalArt';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Building2, Lock, Check, CircleDashed, CreditCard, FileLock2, FileSignature, KeyRound, QrCode, ScrollText, ShieldCheck, Timer, UserRoundCheck } from 'lucide-react';
 
@@ -55,18 +56,11 @@ export const HomePage: React.FC = () => (
             <Link to="/login" className="px-3 py-3 text-sm font-semibold text-[#1769E8] hover:underline">Try the demo</Link>
           </div>
         </div>
-        <div className="relative max-w-md w-full justify-self-center lg:justify-self-end pb-4 sm:pb-6">
-          <div className="rounded-2xl bg-[#102447] p-6 text-white shadow-xl">
-            <p className="text-xs text-blue-200">Example card (not a real person)</p>
-            <p className="mt-6 text-xl font-bold">Example Name</p>
-            <p className="mt-1 font-mono text-blue-300">SW-XXXX-XXXX</p>
-            <div className="mt-6 flex items-end justify-between">
-              <div className="text-xs text-blue-200"><p>QR sharing: active</p><p>Expires in 1 hour</p></div>
-              <div className="h-24 w-24 rounded-lg bg-white flex items-center justify-center"><QrCode className="w-12 h-12 text-slate-400" /></div>
-            </div>
-          </div>
-          <div className="mt-3 inline-flex mr-2 sm:mr-0 sm:mt-0 sm:absolute sm:-bottom-5 sm:left-2 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><Lock className="h-4 w-4 text-[#1769E8]" /> Encrypted at rest</div>
-          <div className="mt-3 inline-flex sm:mt-0 sm:absolute sm:-bottom-5 sm:right-2 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><QrCode className="h-4 w-4 text-[#1769E8]" /> QR access with an end time</div>
+        <div className="relative w-full max-w-lg justify-self-center lg:justify-self-end pb-6">
+          <HospitalArt className="w-full rounded-3xl shadow-xl" />
+          <div className="absolute -top-3 left-3 sm:-left-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0FD]"><Lock className="h-4 w-4 text-[#1769E8]" /></span><span>Encrypted at rest<span className="block font-normal text-slate-500">Each file has its own key</span></span></div>
+          <div className="absolute -bottom-2 right-3 sm:-right-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0FD]"><QrCode className="h-4 w-4 text-[#1769E8]" /></span><span>QR access with an end time<span className="block font-normal text-slate-500">Stop it any time</span></span></div>
+          <div className="absolute bottom-10 left-4 hidden sm:block rounded-xl bg-[#102447] p-3 text-white shadow-lg w-44"><p className="text-[10px] text-blue-200">Example card, not a real person</p><p className="mt-2 text-sm font-bold">Example Name</p><p className="font-mono text-[11px] text-blue-300">SW-XXXX-XXXX</p></div>
         </div>
       </div>
       <div className="border-y border-slate-200 bg-white">
@@ -99,13 +93,13 @@ export const HomePage: React.FC = () => (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-sm font-semibold text-[#102447]">Built and working</p>
           <ul className="mt-3 space-y-2 text-sm text-slate-700">
-            {['Health ID and health card', 'Encrypted record vault, with a timeline and source labels', 'QR sharing with expiry, optional PIN and revoke', 'Consent requests with purpose, record types and duration', 'Access history and a tamper-evident audit log', 'Hospital and insurer desks'].map((t) => <li key={t} className="flex gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0 text-[#1769E8]" />{t}</li>)}
+            {['Health ID and health card', 'Encrypted record vault, with a timeline and source labels', 'QR sharing with expiry, optional PIN and revoke', 'Consent requests with purpose, record types and duration', 'Access history and a tamper-evident audit log', 'Hospital and insurer desks, appointments, simple hospital staff accounts'].map((t) => <li key={t} className="flex gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0 text-[#1769E8]" />{t}</li>)}
           </ul>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-sm font-semibold text-[#102447]">Planned, not built yet</p>
           <ul className="mt-3 space-y-2 text-sm text-slate-700">
-            {['FHIR and ABDM integration (not built, not certified)', 'Family and caregiver access', 'Independent security audit', 'Staff accounts and roles inside a hospital'].map((t) => <li key={t} className="flex gap-2"><CircleDashed className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />{t}</li>)}
+            {['FHIR and ABDM integration (not built, not certified)', 'Family and caregiver access', 'Independent security audit', 'Fine-grained staff roles inside a hospital'].map((t) => <li key={t} className="flex gap-2"><CircleDashed className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />{t}</li>)}
           </ul>
           <p className="mt-3 text-xs text-slate-500">SWASTHYA is in active development. Please use sample data for now, not real medical records.</p>
         </div>

@@ -270,6 +270,77 @@ router.get('/access-requests', ...hospitalOnly, (req: AuthedRequest, res) => {
   res.json({ requests: rows });
 });
 
+// First account of a hospital (or one marked admin) can manage staff. Other staff are "desk" users.
+function isHospitalAdmin(req: AuthedRequest): boolean {
+  const u = db.prepare('SELECT staff_role FROM users WHERE id = ?').get(req.user!.id) as { staff_role: string | null } | undefined;
+  if (u?.staff_role === 'admin') return true;
+  if (u?.staff_role) return false;
+  const first = db.prepare("SELECT id FROM users WHERE hospital_id = ? AND role = 'hospital' AND (staff_role IS NULL OR staff_role = 'admin') ORDER BY created_at ASC, id ASC LIMIT 1").get(req.user!.hospital_id ?? '') as { id: string } | undefined;
+  return first?.id === req.user!.id;
+}
+
+// Patients this hospital has worked with: uploaded for, asked access from, or booked an appointment with.
+router.get('/patients', ...hospitalOnly, (req: AuthedRequest, res) => {
+  const h = myHospital(req)!;
+  expireDueAccess();
+  const rows = db.prepare(`
+    SELECT p.id AS pid, u.full_name, phi.health_id,
+      (SELECT COUNT(*) FROM medical_documents d WHERE d.patient_id = p.id AND d.source_hospital_id = ? AND d.deleted_at IS NULL) AS uploads,
+      (SELECT MAX(d.created_at) FROM medical_documents d WHERE d.patient_id = p.id AND d.source_hospital_id = ? AND d.deleted_at IS NULL) AS last_upload,
+      (SELECT status FROM access_requests ar WHERE ar.patient_id = p.id AND ar.hospital_id = ? ORDER BY ar.created_at DESC LIMIT 1) AS access
+    FROM patients p JOIN users u ON u.id = p.user_id
+    JOIN patient_health_ids phi ON phi.patient_id = p.id AND phi.status = 'active'
+    WHERE p.id IN (SELECT patient_id FROM medical_documents WHERE source_hospital_id = ? AND deleted_at IS NULL
+                   UNION SELECT patient_id FROM access_requests WHERE hospital_id = ?
+                   UNION SELECT patient_id FROM appointments WHERE hospital_id = ?)
+    ORDER BY COALESCE(last_upload, '') DESC, u.full_name LIMIT 200`).all(h.id, h.id, h.id, h.id, h.id, h.id);
+  res.json({ patients: rows.map((r: any) => ({ full_name: r.full_name, health_id: r.health_id, uploads: r.uploads, last_upload: r.last_upload, access: r.access ?? 'none' })) });
+});
+
+router.get('/analytics', ...hospitalOnly, (req: AuthedRequest, res) => {
+  const h = myHospital(req)!;
+  expireDueAccess();
+  const all = (sql: string, ...a: string[]) => db.prepare(sql).all(...a) as any[];
+  const months = all("SELECT substr(created_at,1,7) AS m, COUNT(*) AS c FROM medical_documents WHERE source_hospital_id = ? AND deleted_at IS NULL GROUP BY m ORDER BY m DESC LIMIT 6", h.id).reverse();
+  const byCat = all("SELECT category, COUNT(*) AS c FROM medical_documents WHERE source_hospital_id = ? AND deleted_at IS NULL GROUP BY category ORDER BY c DESC", h.id);
+  const reqs = all("SELECT status, COUNT(*) AS c FROM access_requests WHERE hospital_id = ? GROUP BY status", h.id);
+  const appts = all("SELECT status, COUNT(*) AS c FROM appointments WHERE hospital_id = ? GROUP BY status", h.id);
+  res.json({ uploads_by_month: months, uploads_by_category: byCat, requests_by_status: reqs, appointments_by_status: appts });
+});
+
+router.get('/staff', ...hospitalOnly, (req: AuthedRequest, res) => {
+  const rows = db.prepare("SELECT id, full_name, email, status, staff_role, created_at FROM users WHERE hospital_id = ? AND role = 'hospital' ORDER BY created_at ASC, id ASC").all(req.user!.hospital_id ?? '') as any[];
+  const adminId = rows.find((r) => r.staff_role === 'admin' || !r.staff_role)?.id;
+  res.json({ is_admin: isHospitalAdmin(req), staff: rows.map((r) => ({ id: r.id, full_name: r.full_name, email: r.email, status: r.status, role: r.staff_role === 'desk' ? 'desk' : (r.staff_role === 'admin' || r.id === adminId ? 'admin' : 'desk'), you: r.id === req.user!.id })) });
+});
+
+const StaffSchema = z.object({ full_name: z.string().min(2).max(120), email: z.string().email().max(200), password: z.string().min(10).max(200) });
+router.post('/staff', ...hospitalOnly, rateLimit(10, 60_000), async (req: AuthedRequest, res) => {
+  if (!isHospitalAdmin(req)) return res.status(403).json({ error: 'Only the hospital admin can add staff.' });
+  const d = StaffSchema.safeParse(req.body);
+  if (!d.success) return res.status(400).json({ error: 'Enter a name, a work email and a password of 10+ characters.' });
+  const email = d.data.email.trim().toLowerCase();
+  if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) return res.status(409).json({ error: 'An account with this email already exists.' });
+  const count = (db.prepare("SELECT COUNT(*) AS c FROM users WHERE hospital_id = ? AND role = 'hospital'").get(req.user!.hospital_id ?? '') as { c: number }).c;
+  if (count >= 25) return res.status(409).json({ error: 'Staff limit reached (25).' });
+  const id = `usr-${crypto.randomUUID()}`;
+  db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id, staff_role)
+    VALUES (?, ?, NULL, ?, ?, 'hospital', 'en', 0, 1, 'active', ?, ?, 'desk')`).run(id, email, await hashPassword(d.data.password), d.data.full_name.trim(), new Date().toISOString(), req.user!.hospital_id ?? '');
+  auditEvent({ actor: req.user!.id, action: 'HOSPITAL_STAFF_ADDED', subject: id, detail: req.user!.hospital_id ?? '', ip: req.ip });
+  res.status(201).json({ ok: true, id });
+});
+
+router.post('/staff/:id/status', ...hospitalOnly, rateLimit(30, 60_000), (req: AuthedRequest, res) => {
+  if (!isHospitalAdmin(req)) return res.status(403).json({ error: 'Only the hospital admin can change staff.' });
+  const active = req.body?.active === true;
+  if (req.params.id === req.user!.id) return res.status(400).json({ error: 'You cannot change your own account here.' });
+  const t = db.prepare("SELECT id, status FROM users WHERE id = ? AND hospital_id = ? AND role = 'hospital'").get(req.params.id, req.user!.hospital_id ?? '') as { id: string; status: string } | undefined;
+  if (!t) return res.status(404).json({ error: 'Staff member not found.' });
+  db.prepare('UPDATE users SET status = ?, sessions_valid_after = ? WHERE id = ?').run(active ? 'active' : 'suspended', new Date().toISOString(), t.id);
+  auditEvent({ actor: req.user!.id, action: active ? 'HOSPITAL_STAFF_ENABLED' : 'HOSPITAL_STAFF_DISABLED', subject: t.id, detail: req.user!.hospital_id ?? '', ip: req.ip });
+  res.json({ ok: true });
+});
+
 router.get('/me', ...hospitalOnly, (req: AuthedRequest, res) => {
   const h = myHospital(req);
   if (!h) return res.status(404).json({ error: 'Hospital not found.' });
@@ -284,7 +355,7 @@ router.get('/me', ...hospitalOnly, (req: AuthedRequest, res) => {
     declined: cnt("SELECT COUNT(*) AS c FROM access_requests WHERE hospital_id = ? AND status = 'denied'", h.id),
     ended: cnt("SELECT COUNT(*) AS c FROM access_requests WHERE hospital_id = ? AND status = 'revoked'", h.id),
   };
-  res.json({ hospital: h, staff_name: req.user!.full_name, total_uploads: uploads, usage });
+  res.json({ hospital: h, staff_name: req.user!.full_name, is_admin: isHospitalAdmin(req), total_uploads: uploads, usage });
 });
 
 export default router;

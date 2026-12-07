@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, CreditCard, FileText, History, Loader2, QrCode, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, CreditCard, Droplets, FileText, FlaskConical, History, Loader2, Pill, QrCode, ShieldCheck, UserRound, Upload } from 'lucide-react';
+import { BarChart, ListBars, Panel, StatCard, monthLabel } from '../components/ui';
 import { apiFetch } from '../lib/api';
 import { fmtDate, type Profile } from '../lib/profile';
 
@@ -37,17 +38,15 @@ export const PatientDashboard: React.FC = () => {
   if (!p.emergency_contact_name || !p.emergency_contact_phone) missing.push('an emergency contact');
   if (p.allergies.length === 0) missing.push('allergies (or leave empty if none)');
   const first = p.full_name.split(' ')[0];
+  const byType = docs.reduce<Record<string, number>>((m, d) => { m[d.category] = (m[d.category] || 0) + 1; return m; }, {});
+  const mm = docs.reduce<Record<string, number>>((m, d) => { const k = d.document_date.slice(0, 7); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const byMonth = Object.keys(mm).sort().slice(-6).map((k) => ({ label: monthLabel(k), value: mm[k] }));
 
   return (
     <div className="max-w-6xl space-y-6">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-[#102447]">Welcome back, {first}</h1>
         <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#C9DBFA] bg-white px-3 py-1 text-xs text-slate-600">Health ID <span className="font-mono font-semibold text-[#1257C4]">{p.health_id}</span></p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#1769E8] p-5 text-white">
-        <div className="flex-1 min-w-[200px]"><p className="text-base font-semibold">Need to show a record?</p><p className="text-sm text-blue-50/90">Pick what to share and for how long. You can stop any time.</p></div>
-        <Link to="/sharing" className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#102447] hover:bg-blue-50"><QrCode className="w-4 h-4" /> Share records</Link>
       </div>
 
       {pending.length > 0 && (
@@ -58,21 +57,35 @@ export const PatientDashboard: React.FC = () => {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">Records stored</p><p className="mt-1 text-2xl font-bold text-[#102447]">{p.document_count}</p></div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">Active QR sessions</p><p className="mt-1 text-2xl font-bold text-[#102447]">{p.active_sharing_sessions}</p></div>
-        <Link to="/approvals" className="rounded-xl border border-slate-200 bg-white p-5 hover:border-[#1769E8]"><p className="text-xs text-slate-500">Requests waiting</p><p className="mt-1 text-2xl font-bold text-[#102447]">{pending.length}</p></Link>
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">Blood group</p><p className="mt-1 text-2xl font-bold text-[#102447]">{p.blood_group}</p></div>
+        <StatCard icon={FileText} label="Records stored" value={p.document_count} to="/vault" />
+        <StatCard icon={QrCode} label="Active QR sessions" value={p.active_sharing_sessions} to="/sharing" tone="green" />
+        <StatCard icon={Bell} label="Requests waiting" value={pending.length} to="/approvals" tone="amber" />
+        <StatCard icon={Droplets} label="Blood group" value={p.blood_group || 'Not set'} to="/profile" tone="slate" />
       </div>
       <p className="-mt-3 text-xs text-slate-500">{p.active_sharing_sessions === 0 ? 'Nobody can see your information through a QR link right now.' : 'Someone with an active link can open what you chose to share.'}</p>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-[#102447]">Records by type</h2>
-        {docs.length === 0 ? <p className="mt-3 text-sm text-slate-500">Upload a record to see it here.</p> : (
-          <ul className="mt-4 space-y-3">{Object.entries(docs.reduce<Record<string, number>>((m, d) => { m[d.category] = (m[d.category] || 0) + 1; return m; }, {})).map(([c, n]) => (
-            <li key={c} className="flex items-center gap-3 text-sm"><span className="w-36 shrink-0 text-slate-600">{CAT(c)}</span><span className="h-2.5 rounded-full bg-[#1769E8]" style={{ width: `${Math.max(6, (n / docs.length) * 100)}%`, maxWidth: 'calc(100% - 11rem)' }} aria-hidden /><span className="font-semibold text-[#102447]">{n}</span></li>
-          ))}</ul>
-        )}
-      </section>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Panel title="Health overview" icon={FileText} className="lg:col-span-2">
+          <p className="mb-3 text-xs text-slate-500">Records you have stored, by month of the record date.</p>
+          <BarChart data={byMonth} empty="Upload a record to see your overview." />
+          <div className="mt-5 border-t border-slate-100 pt-4"><p className="mb-3 text-xs font-semibold text-slate-600">By type</p><ListBars data={Object.entries(byType).map(([c, n]) => ({ label: CAT(c), value: n }))} empty="No records yet." /></div>
+        </Panel>
+        <div className="space-y-6">
+          <Panel title="Quick actions">
+            <div className="grid grid-cols-2 gap-2">
+              {([['/vault?upload=1', Upload, 'Upload record'], ['/appointments', CalendarDays, 'Appointment'], ['/prescriptions', Pill, 'Prescriptions'], ['/lab-reports', FlaskConical, 'Lab reports']] as Array<[string, React.ComponentType<{ className?: string }>, string]>).map(([to, I, l]) => (
+                <Link key={l} to={to} className="flex flex-col items-center gap-1.5 rounded-xl bg-[#E8F0FD] p-3 text-center text-xs font-semibold text-[#102447] hover:bg-[#d9e7fc]"><I className="h-5 w-5 text-[#1769E8]" />{l}</Link>
+              ))}
+            </div>
+          </Panel>
+          <div className="rounded-xl bg-gradient-to-br from-[#1769E8] to-[#1257C4] p-5 text-white">
+            <ShieldCheck className="h-8 w-8 text-blue-100" />
+            <p className="mt-3 text-base font-semibold">Your Health ID, always with you</p>
+            <p className="mt-1 text-sm text-blue-50/90">Create a QR for your emergency details. It ends on its own date.</p>
+            <Link to="/health-card" className="mt-4 inline-flex rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#102447] hover:bg-blue-50">Open Health ID</Link>
+          </div>
+        </div>
+      </div>
 
       {(p.document_count === 0 || missing.length > 0) && (
         <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -94,7 +107,7 @@ export const PatientDashboard: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Tile to="/vault" icon={FileText} title="My Records" text="Upload and view your documents." />
         <Tile to="/sharing" icon={QrCode} title="Share records" text="Share only what you choose, for a short time." />
-        <Tile to="/health-card" icon={CreditCard} title="Health Card" text="Your Health ID and QR." />
+        <Tile to="/health-card" icon={CreditCard} title="Health ID" text="Your Health ID and QR." />
         <Tile to="/profile" icon={UserRound} title="Health Profile" text="Allergies, conditions, medicines." />
       </div>
 

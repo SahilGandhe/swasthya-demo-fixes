@@ -13,11 +13,13 @@ import { ProfilePage } from './pages/ProfilePage';
 import { HealthCardPage } from './pages/HealthCardPage';
 import { SupportPage } from './pages/SupportPage';
 import { InsurerRegisterPage, InsurerPortal } from './pages/InsurerPages';
-import { HospitalRegisterPage, HospitalPortal } from './pages/HospitalPages';
+import { HospitalRegisterPage } from './pages/HospitalPages';
 import { ApprovalsPage, ClaimPage } from './pages/ApprovalPages';
 import { SharingPage } from './pages/SharingPage';
 import { AccessHistoryPage } from './pages/AccessHistoryPage';
 import { AccessViewerPage } from './pages/AccessViewerPage';
+import { PatientAppointments, HospitalAppointments } from './pages/AppointmentPages';
+import { HospitalDashboard, HospitalPatients, HospitalUpload, HospitalScan, HospitalAnalytics, HospitalStaff } from './pages/HospitalDesk';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
 import { AccountSecurityPage } from './pages/AccountSecurityPage';
 
@@ -189,7 +191,79 @@ export default function App() {
             path="/hospital"
             element={
               <ProtectedRoute allowedRoles={['hospital']}>
-                <HospitalPortal />
+                <HospitalDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hospital/patients"
+            element={
+              <ProtectedRoute allowedRoles={['hospital']}>
+                <HospitalPatients />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hospital/appointments"
+            element={
+              <ProtectedRoute allowedRoles={['hospital']}>
+                <HospitalAppointments />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hospital/scan"
+            element={
+              <ProtectedRoute allowedRoles={['hospital']}>
+                <HospitalScan />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hospital/upload"
+            element={
+              <ProtectedRoute allowedRoles={['hospital']}>
+                <HospitalUpload />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hospital/analytics"
+            element={
+              <ProtectedRoute allowedRoles={['hospital']}>
+                <HospitalAnalytics />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hospital/staff"
+            element={
+              <ProtectedRoute allowedRoles={['hospital']}>
+                <HospitalStaff />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/appointments"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <PatientAppointments />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/prescriptions"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <VaultPage presetCategory="prescription" title="Prescriptions" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/lab-reports"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <VaultPage presetCategory="lab_report" title="Lab Reports" />
               </ProtectedRoute>
             }
           />

@@ -33,7 +33,7 @@ const SourceChip: React.FC<{ d: VaultDocument }> = ({ d }) => (
 const fmtBytes = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
 const CATNAME: Record<string, string> = { lab_report: 'Lab report', prescription: 'Prescription', discharge_summary: 'Discharge summary', radiology_dicom: 'Radiology', consultation_note: 'Consultation note' };
 
-export const VaultPage: React.FC = () => {
+export const VaultPage: React.FC<{ presetCategory?: string; title?: string }> = ({ presetCategory, title: pageTitle }) => {
   const { i18n } = useTranslation();
   const { activePatientId, pushToast } = useAuthStore();
   const [searchParams] = useSearchParams();
@@ -44,7 +44,7 @@ export const VaultPage: React.FC = () => {
   const [storage, setStorage] = useState<{ used_bytes: number; quota_bytes: number; saved_bytes?: number; compressed_files?: number } | null>(null);
   useEffect(() => { apiFetch<{ used_bytes: number; quota_bytes: number; saved_bytes?: number; compressed_files?: number }>('/api/me/storage').then(setStorage).catch(() => {}); }, [allDocuments.length]);
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
+  const [category, setCategory] = useState(presetCategory ?? 'all');
   const [source, setSource] = useState<'all' | 'you' | 'provider'>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -54,7 +54,7 @@ export const VaultPage: React.FC = () => {
 
   // Upload form
   const [title, setTitle] = useState('');
-  const [uploadCat, setUploadCat] = useState('lab_report');
+  const [uploadCat, setUploadCat] = useState(presetCategory ?? 'lab_report');
   const [facility, setFacility] = useState('');
   const [docDate, setDocDate] = useState(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState('');
@@ -129,7 +129,7 @@ export const VaultPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Medical Record Vault & Timeline</h1>
+          <h1 className="text-xl font-bold text-slate-900">{pageTitle ?? "Medical Record Vault & Timeline"}</h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Encrypted at rest · Duplicate detection · Every access is logged
           </p>

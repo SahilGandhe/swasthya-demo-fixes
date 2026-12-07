@@ -6,9 +6,9 @@ import { useAuthStore } from '../store/useAuthStore';
 import { BrandLogo } from '../components/BrandLogo';
 import { AccessRequestForm, fmtExpiry, catLabel, type RequestDetails } from '../components/AccessRequestForm';
 
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#102447] focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
-const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60';
+const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#1769E8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60';
 
 export const InsurerRegisterPage: React.FC = () => {
   const nav = useNavigate();
@@ -23,10 +23,10 @@ export const InsurerRegisterPage: React.FC = () => {
     catch (x) { setErr(x instanceof Error ? x.message : 'Could not register.'); } finally { setBusy(false); }
   };
   return (
-    <div className="min-h-screen bg-[#EFF8FA]">
+    <div className="min-h-screen bg-[#F5F8FE]">
       <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center"><Link to="/"><BrandLogo variant="default" size="md" /></Link></header>
       <main className="mx-auto max-w-md px-4 py-10">
-        <h1 className="text-2xl font-bold text-[#123047]">Register your insurance company</h1>
+        <h1 className="text-2xl font-bold text-[#102447]">Register your insurance company</h1>
         <p className="mt-1 text-sm text-slate-600">You can ask a patient for access to their document list using their Health ID. You see nothing until the patient approves your request, and they can take it back at any time.</p>
         <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
           <div><label htmlFor="i-n" className={labelCls}>Company name</label><input id="i-n" className={inputCls} value={f.insurer_name} onChange={(e) => setF({ ...f, insurer_name: e.target.value })} required minLength={3} /></div>
@@ -68,7 +68,7 @@ export const InsurerPortal: React.FC = () => {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-xl font-bold text-[#123047]">{me ? me.insurer.name : 'Insurer desk'}</h1>
+        <h1 className="text-xl font-bold text-[#102447]">{me ? me.insurer.name : 'Insurer desk'}</h1>
         <p className="text-sm text-slate-600">{me ? `${me.insurer.city} · signed in as ${me.staff_name}` : ''}</p>
       </div>
       {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
@@ -78,12 +78,12 @@ export const InsurerPortal: React.FC = () => {
       </form>
       {p && (
         <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-          <div><p className="text-lg font-semibold text-[#123047]">{p.full_name}</p><p className="text-sm text-slate-600">{p.health_id}</p></div>
+          <div><p className="text-lg font-semibold text-[#102447]">{p.full_name}</p><p className="text-sm text-slate-600">{p.health_id}</p></div>
           {p.access === 'approved' ? (
-            <div><p className="mb-1 text-sm font-semibold text-[#123047]">Documents the patient allowed you to see</p>
+            <div><p className="mb-1 text-sm font-semibold text-[#102447]">Documents the patient allowed you to see</p>
               {p.grant && <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Allowed by the patient: {p.grant.categories.map(catLabel).join(', ')}. Ends {fmtExpiry(p.grant.expires_at)}.</p>}
               {p.documents.length === 0 ? <p className="text-sm text-slate-500">No documents yet.</p> : (
-                <ul className="divide-y divide-slate-100">{p.documents.map((d) => (<li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{d.title}</span> <span className="text-slate-500">· {catLabel(d.category)} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>))}</ul>
+                <ul className="divide-y divide-slate-100">{p.documents.map((d) => (<li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#102447]">{d.title}</span> <span className="text-slate-500">· {catLabel(d.category)} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>))}</ul>
               )}
               <p className="mt-2 text-xs text-slate-500">This is a list only. File contents are not shown to insurers.</p>
             </div>
@@ -93,8 +93,8 @@ export const InsurerPortal: React.FC = () => {
         </div>
       )}
       {me && me.requests.length > 0 && (
-        <div><p className="mb-1 text-sm font-semibold text-[#123047]">Your requests</p>
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">{me.requests.map((r) => (<li key={r.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{r.full_name}</span> <span className="text-slate-500">· {r.health_id} · {r.status}</span></li>))}</ul></div>
+        <div><p className="mb-1 text-sm font-semibold text-[#102447]">Your requests</p>
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">{me.requests.map((r) => (<li key={r.id} className="py-2 text-sm"><span className="font-medium text-[#102447]">{r.full_name}</span> <span className="text-slate-500">· {r.health_id} · {r.status}</span></li>))}</ul></div>
       )}
     </div>
   );

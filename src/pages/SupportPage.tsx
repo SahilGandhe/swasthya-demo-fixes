@@ -7,7 +7,7 @@ import { fmtDate } from '../lib/profile';
 
 interface Req { id: string; category: string; subject: string; status: string; created_at: string }
 const CAT: Record<string, string> = { help: 'Help', bug: 'Problem', privacy: 'Privacy', account_deletion: 'Account deletion' };
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
 
 export const SupportPage: React.FC = () => {
   const { pushToast } = useAuthStore();
@@ -31,7 +31,7 @@ export const SupportPage: React.FC = () => {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-[#123047]">Help and support</h1>
+        <h1 className="text-xl font-bold text-[#102447]">Help and support</h1>
         <p className="text-sm text-slate-600 mt-1">Administrators can read your request but never your medical records.</p>
       </div>
       <form onSubmit={submit} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
@@ -46,16 +46,16 @@ export const SupportPage: React.FC = () => {
         <div><label htmlFor="s-desc" className="block text-xs font-semibold text-slate-600 mb-1">Details</label>
           <textarea id="s-desc" rows={4} className={inputCls} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={3000} required minLength={5} /></div>
         <p className="text-xs text-slate-500">Do not write medical details here.</p>
-        <button disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-[#087F8C] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Send request</button>
+        <button disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-[#1769E8] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Send request</button>
       </form>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-[#123047]">Your requests</h2>
+        <h2 className="text-base font-semibold text-[#102447]">Your requests</h2>
         {list === null ? <p className="mt-3 text-sm text-slate-500">Loading</p> : list.length === 0 ? <p className="mt-3 text-sm text-slate-500">You have not sent any requests.</p> : (
           <ul className="mt-3 divide-y divide-slate-100">
             {list.map((r) => (
               <li key={r.id} className="py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0"><p className="text-sm font-medium text-[#123047] truncate">{r.subject}</p><p className="text-xs text-slate-500">{CAT[r.category] ?? r.category} · {fmtDate(r.created_at)}</p></div>
+                <div className="min-w-0"><p className="text-sm font-medium text-[#102447] truncate">{r.subject}</p><p className="text-xs text-slate-500">{CAT[r.category] ?? r.category} · {fmtDate(r.created_at)}</p></div>
                 <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs capitalize text-slate-700">{r.status.replace('_', ' ')}</span>
               </li>
             ))}
@@ -64,9 +64,9 @@ export const SupportPage: React.FC = () => {
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-[#123047]">Download or delete your data</h2>
+        <h2 className="text-base font-semibold text-[#102447]">Download or delete your data</h2>
         <p className="text-sm text-slate-600 mt-1">You can download your data or delete your account yourself, right away, on the Account security page.</p>
-        <Link to="/account" className="mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50">Go to Account security</Link>
+        <Link to="/account" className="mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-[#102447] hover:bg-slate-50">Go to Account security</Link>
       </section>
     </div>
   );

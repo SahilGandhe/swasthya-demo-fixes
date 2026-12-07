@@ -16,7 +16,7 @@ type Stage = 'confirm' | 'loading' | 'pin' | 'view' | 'blocked';
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="py-3 border-b border-slate-100 last:border-0 sm:grid sm:grid-cols-3 sm:gap-4">
     <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-    <dd className="mt-1 sm:mt-0 sm:col-span-2 text-sm text-[#123047]">{children}</dd>
+    <dd className="mt-1 sm:mt-0 sm:col-span-2 text-sm text-[#102447]">{children}</dd>
   </div>
 );
 const List: React.FC<{ items?: string[] }> = ({ items }) => (items && items.length ? <ul className="list-disc ps-5 space-y-0.5">{items.map((i, n) => <li key={n}>{i}</li>)}</ul> : <span className="text-slate-500">None recorded</span>);
@@ -64,7 +64,7 @@ export const AccessViewerPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4FAFC]">
+    <div className="min-h-screen bg-[#F5F8FE]">
       <header className="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
         <BrandLogo />
         <span className="text-xs text-slate-500 hidden sm:inline">Shared with the patient's permission</span>
@@ -72,10 +72,10 @@ export const AccessViewerPage: React.FC = () => {
       <main className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
         {(stage === 'confirm' || stage === 'loading') && (
           <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <div className="flex items-center gap-3"><ShieldCheck className="w-6 h-6 text-[#087F8C]" aria-hidden /><h1 className="text-lg font-bold text-[#123047]">Confidential health information</h1></div>
+            <div className="flex items-center gap-3"><ShieldCheck className="w-6 h-6 text-[#1769E8]" aria-hidden /><h1 className="text-lg font-bold text-[#102447]">Confidential health information</h1></div>
             <p className="text-sm text-slate-700">A patient has chosen to share part of their health information with you. By continuing you agree to use it only for their care, and not to copy, forward or publish it.</p>
             <p className="text-sm text-slate-700">Your visit is recorded in the patient's access history.</p>
-            <button onClick={() => open()} disabled={stage === 'loading'} className="w-full sm:w-auto px-5 py-2.5 bg-[#087F8C] text-white rounded-lg text-sm font-semibold hover:bg-[#06636D] disabled:opacity-60 inline-flex items-center justify-center gap-2">
+            <button onClick={() => open()} disabled={stage === 'loading'} className="w-full sm:w-auto px-5 py-2.5 bg-[#1769E8] text-white rounded-lg text-sm font-semibold hover:bg-[#1257C4] disabled:opacity-60 inline-flex items-center justify-center gap-2">
               {stage === 'loading' && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />} I understand, view information
             </button>
           </section>
@@ -83,17 +83,17 @@ export const AccessViewerPage: React.FC = () => {
 
         {stage === 'pin' && (
           <form onSubmit={(e) => { e.preventDefault(); open(pin); }} className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-            <div className="flex items-center gap-2"><Lock className="w-5 h-5 text-[#087F8C]" aria-hidden /><h1 className="text-lg font-bold text-[#123047]">Enter the PIN</h1></div>
+            <div className="flex items-center gap-2"><Lock className="w-5 h-5 text-[#1769E8]" aria-hidden /><h1 className="text-lg font-bold text-[#102447]">Enter the PIN</h1></div>
             <p className="text-sm text-slate-700">The patient protected this link with a PIN. They should have given it to you separately.</p>
             <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" autoComplete="off" autoFocus aria-label="PIN" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-lg tracking-widest" />
             {msg && <div role="alert" className="text-sm text-rose-800">{msg}</div>}
-            <button disabled={pin.length < 4} className="px-5 py-2.5 bg-[#087F8C] text-white rounded-lg text-sm font-semibold disabled:opacity-60">Continue</button>
+            <button disabled={pin.length < 4} className="px-5 py-2.5 bg-[#1769E8] text-white rounded-lg text-sm font-semibold disabled:opacity-60">Continue</button>
           </form>
         )}
 
         {stage === 'blocked' && (
           <section role="alert" className="bg-white border border-slate-200 rounded-xl p-6 space-y-2">
-            <div className="flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-amber-600" aria-hidden /><h1 className="text-lg font-bold text-[#123047]">No information available</h1></div>
+            <div className="flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-amber-600" aria-hidden /><h1 className="text-lg font-bold text-[#102447]">No information available</h1></div>
             <p className="text-sm text-slate-700">{msg}</p>
           </section>
         )}
@@ -102,7 +102,7 @@ export const AccessViewerPage: React.FC = () => {
           <>
             <section className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs text-slate-500">Patient</p>
-              <h1 className="text-2xl font-bold text-[#123047]">{data.patient.full_name}</h1>
+              <h1 className="text-2xl font-bold text-[#102447]">{data.patient.full_name}</h1>
               <p className="text-xs text-slate-500 mt-1">
                 {data.session.label}{data.session.purpose ? ` · ${data.session.purpose}` : ''} · access ends {new Date(data.session.expires_at).toLocaleString()}
               </p>
@@ -113,7 +113,7 @@ export const AccessViewerPage: React.FC = () => {
                 {data.patient.date_of_birth && <Row label="Date of birth">{data.patient.date_of_birth}</Row>}
                 {data.patient.gender && <Row label="Gender">{data.patient.gender}</Row>}
                 {data.blood_group !== undefined && <Row label="Blood group">{data.blood_group}</Row>}
-                {data.emergency_contact && <Row label="Emergency contact">{data.emergency_contact.name || 'Not recorded'}{data.emergency_contact.phone && <> · <a href={`tel:${data.emergency_contact.phone}`} className="text-[#087F8C] underline">{data.emergency_contact.phone}</a></>}</Row>}
+                {data.emergency_contact && <Row label="Emergency contact">{data.emergency_contact.name || 'Not recorded'}{data.emergency_contact.phone && <> · <a href={`tel:${data.emergency_contact.phone}`} className="text-[#1769E8] underline">{data.emergency_contact.phone}</a></>}</Row>}
                 {data.allergies && <Row label="Allergies"><List items={data.allergies} /></Row>}
                 {data.conditions && <Row label="Existing conditions"><List items={data.conditions} /></Row>}
                 {data.medications && <Row label="Current medications">{data.medications.length ? <ul className="space-y-1">{data.medications.map((m, i) => <li key={i}>{m.drug_name} · {m.dose} · {m.frequency}</li>)}</ul> : <span className="text-slate-500">None recorded</span>}</Row>}
@@ -123,7 +123,7 @@ export const AccessViewerPage: React.FC = () => {
                       {data.documents.map((d) => (
                         <li key={d.id} className="flex items-center justify-between gap-3">
                           <span className="min-w-0 truncate"><FileText className="inline w-4 h-4 me-1 text-slate-500" aria-hidden />{d.title} <span className="text-xs text-slate-500">· {d.document_date}</span></span>
-                          <button onClick={() => openDoc(d.id)} disabled={docBusy === d.id} className="shrink-0 px-3 py-1 border border-slate-300 rounded-lg text-xs font-semibold hover:border-[#087F8C] disabled:opacity-60">{docBusy === d.id ? 'Opening…' : 'View'}</button>
+                          <button onClick={() => openDoc(d.id)} disabled={docBusy === d.id} className="shrink-0 px-3 py-1 border border-slate-300 rounded-lg text-xs font-semibold hover:border-[#1769E8] disabled:opacity-60">{docBusy === d.id ? 'Opening…' : 'View'}</button>
                         </li>
                       ))}
                     </ul>

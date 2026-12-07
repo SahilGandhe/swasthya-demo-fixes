@@ -4,14 +4,14 @@ import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { BrandLogo } from '../components/BrandLogo';
 
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
-const btnCls = 'w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] py-3 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#102447] focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
+const btnCls = 'w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1769E8] py-3 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60';
 
 const Shell: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
     <Link to="/" className="mb-6"><BrandLogo /></Link>
     <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-      <h1 className="text-xl font-bold text-[#123047] mb-3">{title}</h1>
+      <h1 className="text-xl font-bold text-[#102447] mb-3">{title}</h1>
       {children}
     </div>
     <Link to="/login" className="mt-5 text-sm text-slate-600 hover:underline">Back to sign in</Link>

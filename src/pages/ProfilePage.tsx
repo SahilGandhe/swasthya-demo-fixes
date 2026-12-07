@@ -5,7 +5,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import type { Profile } from '../lib/profile';
 
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#102447] focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
 
 const TagInput: React.FC<{ label: string; hint: string; values: string[]; onChange: (v: string[]) => void }> = ({ label, hint, values, onChange }) => {
@@ -22,12 +22,12 @@ const TagInput: React.FC<{ label: string; hint: string; values: string[]; onChan
         <input className={inputCls} value={text} placeholder={hint} maxLength={120}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-        <button type="button" onClick={add} className="shrink-0 rounded-lg border border-slate-300 px-3 text-sm font-medium text-[#087F8C] hover:bg-slate-50">Add</button>
+        <button type="button" onClick={add} className="shrink-0 rounded-lg border border-slate-300 px-3 text-sm font-medium text-[#1769E8] hover:bg-slate-50">Add</button>
       </div>
       {values.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2">
           {values.map((v) => (
-            <li key={v} className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F9F6] border border-[#BFE7EA] px-3 py-1 text-xs text-[#04685A]">
+            <li key={v} className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F0FD] border border-[#C9DBFA] px-3 py-1 text-xs text-[#1257C4]">
               {v}
               <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))}><X className="w-3 h-3" /></button>
             </li>
@@ -111,7 +111,7 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="max-w-4xl space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-[#123047]">Health profile</h1>
+        <h1 className="text-xl font-bold text-[#102447]">Health profile</h1>
         <p className="text-sm text-slate-600 mt-1">This is what you can choose to share through QR access. Keep it accurate and short.</p>
       </div>
 
@@ -145,20 +145,20 @@ export const ProfilePage: React.FC = () => {
 
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="flex justify-end">
-          <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[#087F8C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60">
+          <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[#1769E8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Save profile
           </button>
         </div>
       </form>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-[#123047]">Current medicines</h2>
+        <h2 className="text-base font-semibold text-[#102447]">Current medicines</h2>
         <p className="text-xs text-slate-500 mt-1">Only medicines marked active are shared when you choose to share medications.</p>
         <form onSubmit={addMed} className="mt-4 grid gap-2 sm:grid-cols-[2fr_1fr_2fr_auto]">
           <input aria-label="Medicine name" className={inputCls} placeholder="Medicine name" value={med.drug_name} onChange={(e) => setMed({ ...med, drug_name: e.target.value })} maxLength={120} />
           <input aria-label="Dose" className={inputCls} placeholder="Dose" value={med.dose} onChange={(e) => setMed({ ...med, dose: e.target.value })} maxLength={60} />
           <input aria-label="How often" className={inputCls} placeholder="How often" value={med.frequency} onChange={(e) => setMed({ ...med, frequency: e.target.value })} maxLength={120} />
-          <button type="submit" disabled={medBusy || !med.drug_name.trim()} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#123047] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Plus className="w-4 h-4" /> Add</button>
+          <button type="submit" disabled={medBusy || !med.drug_name.trim()} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#102447] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Plus className="w-4 h-4" /> Add</button>
         </form>
         {profile.medications.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">No medicines added yet.</p>
@@ -167,11 +167,11 @@ export const ProfilePage: React.FC = () => {
             {profile.medications.map((m) => (
               <li key={m.id} className="py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className={`text-sm font-medium ${m.status === 'active' ? 'text-[#123047]' : 'text-slate-400 line-through'}`}>{m.drug_name}{m.dose ? `, ${m.dose}` : ''}</p>
+                  <p className={`text-sm font-medium ${m.status === 'active' ? 'text-[#102447]' : 'text-slate-400 line-through'}`}>{m.drug_name}{m.dose ? `, ${m.dose}` : ''}</p>
                   {m.frequency && <p className="text-xs text-slate-500">{m.frequency}</p>}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button onClick={() => toggleMed(m.id, m.status)} className="text-xs font-medium text-[#087F8C] hover:underline">{m.status === 'active' ? 'Mark stopped' : 'Mark active'}</button>
+                  <button onClick={() => toggleMed(m.id, m.status)} className="text-xs font-medium text-[#1769E8] hover:underline">{m.status === 'active' ? 'Mark stopped' : 'Mark active'}</button>
                   <button onClick={() => delMed(m.id)} aria-label={`Remove ${m.drug_name}`} className="p-1.5 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </li>

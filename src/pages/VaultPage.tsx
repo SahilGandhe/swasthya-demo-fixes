@@ -155,7 +155,7 @@ export const VaultPage: React.FC = () => {
           </div>
           <button
             onClick={() => setShowUpload((s) => !s)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-teal-700 text-white rounded-lg text-xs font-semibold hover:bg-teal-800"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 text-white rounded-lg text-xs font-semibold hover:bg-blue-800"
           >
             <Upload className="w-4 h-4" />
             Upload Document
@@ -166,7 +166,7 @@ export const VaultPage: React.FC = () => {
       {storage && (
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="flex justify-between text-xs text-slate-600"><span>Storage used</span><span>{fmtBytes(storage.used_bytes)} of {fmtBytes(storage.quota_bytes)}</span></div>
-          <div className="mt-2 h-2 rounded-full bg-slate-100" role="progressbar" aria-valuenow={storage.used_bytes} aria-valuemax={storage.quota_bytes} aria-label="Storage used"><div className="h-2 rounded-full bg-[#087F8C]" style={{ width: `${Math.min(100, (storage.used_bytes / storage.quota_bytes) * 100)}%` }} /></div>
+          <div className="mt-2 h-2 rounded-full bg-slate-100" role="progressbar" aria-valuenow={storage.used_bytes} aria-valuemax={storage.quota_bytes} aria-label="Storage used"><div className="h-2 rounded-full bg-[#1769E8]" style={{ width: `${Math.min(100, (storage.used_bytes / storage.quota_bytes) * 100)}%` }} /></div>
           {!!storage.saved_bytes && storage.saved_bytes > 0 && <p className="mt-2 text-xs text-slate-500">Files you have not opened for a while are compressed without losing anything. This saved {fmtBytes(storage.saved_bytes)} on {storage.compressed_files} file(s).</p>}
         </div>
       )}
@@ -232,7 +232,7 @@ export const VaultPage: React.FC = () => {
           {progress && (
             <div className="space-y-2" aria-live="polite">
               <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-teal-600 transition-all" style={{ width: `${progress.totalBytes ? Math.min(100, (progress.sentBytes / progress.totalBytes) * 100) : 0}%` }} />
+                <div className="h-full bg-blue-600 transition-all" style={{ width: `${progress.totalBytes ? Math.min(100, (progress.sentBytes / progress.totalBytes) * 100) : 0}%` }} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
                 <span>
@@ -255,7 +255,7 @@ export const VaultPage: React.FC = () => {
             <button
               type="submit"
               disabled={uploading}
-              className="px-4 py-2 bg-teal-700 text-white rounded-lg text-xs font-semibold hover:bg-teal-800 disabled:opacity-60"
+              className="px-4 py-2 bg-blue-700 text-white rounded-lg text-xs font-semibold hover:bg-blue-800 disabled:opacity-60"
             >
               {uploading ? 'Uploading…' : 'Save to Medical Vault'}
             </button>
@@ -301,7 +301,7 @@ export const VaultPage: React.FC = () => {
               onClick={() => setCategory(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${
                 category === tab.id
-                  ? 'bg-teal-50 border-teal-300 text-teal-900'
+                  ? 'bg-blue-50 border-blue-300 text-blue-900'
                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -314,12 +314,12 @@ export const VaultPage: React.FC = () => {
       <div className="flex flex-wrap items-end gap-3 text-xs">
         <div role="group" aria-label="Source" className="flex gap-1.5">
           {([['all', 'Any source'], ['you', 'Uploaded by you'], ['provider', 'Added by a hospital']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setSource(k)} aria-pressed={source === k} className={`px-3 py-1.5 rounded-lg font-medium border ${source === k ? 'bg-teal-50 border-teal-300 text-teal-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{l}</button>
+            <button key={k} onClick={() => setSource(k)} aria-pressed={source === k} className={`px-3 py-1.5 rounded-lg font-medium border ${source === k ? 'bg-blue-50 border-blue-300 text-blue-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{l}</button>
           ))}
         </div>
         <label className="text-slate-600">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="ms-1 rounded-lg border border-slate-200 px-2 py-1" /></label>
         <label className="text-slate-600">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="ms-1 rounded-lg border border-slate-200 px-2 py-1" /></label>
-        {(source !== 'all' || from || to) && <button onClick={() => { setSource('all'); setFrom(''); setTo(''); }} className="font-semibold text-teal-800 underline">Clear</button>}
+        {(source !== 'all' || from || to) && <button onClick={() => { setSource('all'); setFrom(''); setTo(''); }} className="font-semibold text-blue-800 underline">Clear</button>}
       </div>
 
       {loading ? (
@@ -360,7 +360,7 @@ export const VaultPage: React.FC = () => {
                     href={d.signed_preview_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 rounded text-xs text-teal-800 hover:bg-teal-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 rounded text-xs text-blue-800 hover:bg-blue-50"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Open
@@ -410,7 +410,7 @@ export const VaultPage: React.FC = () => {
                       href={d.signed_preview_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 rounded text-teal-800 hover:bg-teal-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 rounded text-blue-800 hover:bg-blue-50"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Open Original
@@ -427,16 +427,16 @@ export const VaultPage: React.FC = () => {
           {Object.entries(documents.reduce<Record<string, VaultDocument[]>>((g, d) => { const k = d.document_date.slice(0, 7); (g[k] ||= []).push(d); return g; }, {})).map(([month, docs]) => (
             <section key={month} aria-label={month}>
               <h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">{new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h3>
-              <ol className="space-y-4 border-s-2 border-teal-100 ps-4">
+              <ol className="space-y-4 border-s-2 border-blue-100 ps-4">
                 {docs.map((d) => (
                   <li key={d.id} className="relative">
-                    <span className="absolute -start-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-600 ring-4 ring-white" />
+                    <span className="absolute -start-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full bg-blue-600 ring-4 ring-white" />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-slate-900">{d.title}</p>
                         <p className="text-xs text-slate-500 capitalize">{d.document_date} · {CATNAME[d.category] ?? d.category} · {fmtBytes(d.file_size_bytes)}</p>
                       </div>
-                      <button onClick={() => setPreviewDoc(d)} className="text-xs font-medium text-teal-800 hover:underline">Open original</button>
+                      <button onClick={() => setPreviewDoc(d)} className="text-xs font-medium text-blue-800 hover:underline">Open original</button>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <SourceChip d={d} />
@@ -475,7 +475,7 @@ export const VaultPage: React.FC = () => {
                 href={previewDoc.signed_preview_url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-700 text-white rounded-lg text-xs font-semibold hover:bg-teal-800"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-700 text-white rounded-lg text-xs font-semibold hover:bg-blue-800"
               >
                 <Download className="w-3.5 h-3.5" />
                 Open Signed File URL

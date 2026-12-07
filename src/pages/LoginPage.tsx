@@ -7,7 +7,7 @@ import { BrandLogo } from '../components/BrandLogo';
 
 const ROLE_HOME: Record<UserRole, string> = { patient: '/patient', super_admin: '/super-admin', hospital: '/hospital', insurer: '/insurer' };
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#102447] focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
 
 export const LoginPage: React.FC = () => {
@@ -89,19 +89,19 @@ export const LoginPage: React.FC = () => {
 
   const tab = (m: 'login' | 'register', label: string) => (
     <button type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null); }}
-      className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode === m ? 'bg-white text-[#123047] shadow-sm' : 'text-slate-600'}`}>{label}</button>
+      className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode === m ? 'bg-white text-[#102447] shadow-sm' : 'text-slate-600'}`}>{label}</button>
   );
 
   return (
-    <div className="min-h-screen bg-[#EFF8FA] flex flex-col">
+    <div className="min-h-screen bg-[#F5F8FE] flex flex-col">
       <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
         <Link to="/" aria-label="SWASTHYA home"><BrandLogo variant="default" size="md" /></Link>
-        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#087F8C]"><ArrowLeft className="w-3.5 h-3.5" /> Back to site</Link>
+        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#1769E8]"><ArrowLeft className="w-3.5 h-3.5" /> Back to site</Link>
       </header>
 
       <main className="flex-1 px-4 py-8 sm:py-12">
         <div className="mx-auto w-full max-w-md">
-          <h1 className="text-2xl font-bold text-[#123047]">{mode === 'login' ? 'Welcome back' : 'Create your Health ID'}</h1>
+          <h1 className="text-2xl font-bold text-[#102447]">{mode === 'login' ? 'Welcome back' : 'Create your Health ID'}</h1>
           <p className="mt-1 text-sm text-slate-600">{mode === 'login' ? 'Sign in to your records.' : 'It takes a minute. You get your Health ID straight away.'}</p>
 
           <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -113,13 +113,13 @@ export const LoginPage: React.FC = () => {
                   <input id="l-id" className={inputCls} autoComplete="username" value={login.identifier} onChange={(e) => setLogin({ ...login, identifier: e.target.value })} required /></div>
                 <div><label htmlFor="l-pw" className={labelCls}>Password</label>
                   <input id="l-pw" type="password" className={inputCls} autoComplete="current-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} required /></div>
-                <div className="text-right -mt-2"><Link to="/forgot-password" className="text-xs text-[#087F8C] hover:underline">Forgot password?</Link></div>
+                <div className="text-right -mt-2"><Link to="/forgot-password" className="text-xs text-[#1769E8] hover:underline">Forgot password?</Link></div>
                 {needMfa && (
                   <div><label htmlFor="l-totp" className={labelCls}>Authenticator code</label>
                     <input id="l-totp" inputMode="numeric" className={inputCls} autoComplete="one-time-code" value={login.totp} onChange={(e) => setLogin({ ...login, totp: e.target.value })} maxLength={10} required /></div>
                 )}
                 {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-                <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] py-3 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Sign in</button>
+                <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1769E8] py-3 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Sign in</button>
               </form>
             ) : (
               <form onSubmit={onRegister} className="mt-5 space-y-4">
@@ -141,7 +141,7 @@ export const LoginPage: React.FC = () => {
                     <select id="r-b" className={inputCls} value={reg.blood_group} onChange={(e) => setReg({ ...reg, blood_group: e.target.value })}>{BLOOD.map((b) => <option key={b}>{b}</option>)}</select></div>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
-                  <p className="text-xs font-semibold text-[#123047]">One government ID is needed to create a profile</p>
+                  <p className="text-xs font-semibold text-[#102447]">One government ID is needed to create a profile</p>
                   <div className="grid grid-cols-3 gap-3">
                     <div className="col-span-3 sm:col-span-1"><label htmlFor="r-it" className={labelCls}>ID type</label>
                       <select id="r-it" className={inputCls} value={reg.govt_id_type} onChange={(e) => setReg({ ...reg, govt_id_type: e.target.value })}><option value="aadhaar">Aadhaar</option><option value="pan">PAN</option></select></div>
@@ -158,24 +158,24 @@ export const LoginPage: React.FC = () => {
                 </ul>
                 <p className="text-xs text-slate-500">By creating an account you agree to the <Link to="/terms" className="underline">terms</Link> and <Link to="/privacy-policy" className="underline">privacy policy</Link>.</p>
                 {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-                <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] py-3 text-sm font-semibold text-white hover:bg-[#066b76] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Create account</button>
+                <button disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1769E8] py-3 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Create account</button>
               </form>
             )}
           </div>
 
           <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white/60 p-4">
-            <p className="text-sm font-semibold text-[#123047]">Just looking?</p>
+            <p className="text-sm font-semibold text-[#102447]">Just looking?</p>
             <p className="mt-1 text-xs text-slate-600">Open a demo account with made-up records. No sign-up needed.</p>
-            <button onClick={demo} disabled={busy} className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open patient demo</button>
-            <button onClick={demoHospital} disabled={busy} className="mt-3 ml-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open hospital demo</button>
-            <button onClick={demoInsurer} disabled={busy} className="mt-3 ml-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#123047] hover:bg-slate-50 disabled:opacity-60">Open insurer demo</button>
+            <button onClick={demo} disabled={busy} className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#102447] hover:bg-slate-50 disabled:opacity-60">Open patient demo</button>
+            <button onClick={demoHospital} disabled={busy} className="mt-3 ml-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#102447] hover:bg-slate-50 disabled:opacity-60">Open hospital demo</button>
+            <button onClick={demoInsurer} disabled={busy} className="mt-3 ml-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#102447] hover:bg-slate-50 disabled:opacity-60">Open insurer demo</button>
           </div>
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <Link to="/claim" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C]"><span className="font-semibold text-[#123047]">A hospital made my profile</span><br /><span className="text-slate-600">Claim it with your Health ID.</span></Link>
-            <Link to="/hospital/register" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C]"><span className="font-semibold text-[#123047]">I am a hospital</span><br /><span className="text-slate-600">Register your hospital.</span></Link>
-            <Link to="/insurer/register" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#087F8C] sm:col-span-2"><span className="font-semibold text-[#123047]">I am an insurance company</span><br /><span className="text-slate-600">Register to request access, patient by patient.</span></Link>
+            <Link to="/claim" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#1769E8]"><span className="font-semibold text-[#102447]">A hospital made my profile</span><br /><span className="text-slate-600">Claim it with your Health ID.</span></Link>
+            <Link to="/hospital/register" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#1769E8]"><span className="font-semibold text-[#102447]">I am a hospital</span><br /><span className="text-slate-600">Register your hospital.</span></Link>
+            <Link to="/insurer/register" className="rounded-xl border border-slate-200 bg-white p-3 hover:border-[#1769E8] sm:col-span-2"><span className="font-semibold text-[#102447]">I am an insurance company</span><br /><span className="text-slate-600">Register to request access, patient by patient.</span></Link>
           </div>
-          <p className="mt-4 flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="w-4 h-4 shrink-0 text-[#087F8C]" /> Your records are encrypted and shared only through QR sessions you create.</p>
+          <p className="mt-4 flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="w-4 h-4 shrink-0 text-[#1769E8]" /> Your records are encrypted and shared only through QR sessions you create.</p>
         </div>
       </main>
     </div>

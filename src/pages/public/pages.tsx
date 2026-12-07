@@ -60,7 +60,7 @@ export const HomePage: React.FC = () => (
           <HospitalArt className="w-full rounded-3xl shadow-xl" />
           <div className="absolute -top-3 left-3 sm:-left-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0FD]"><Lock className="h-4 w-4 text-[#1769E8]" /></span><span>Encrypted at rest<span className="block font-normal text-slate-500">Each file has its own key</span></span></div>
           <div className="absolute -bottom-2 right-3 sm:-right-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0FD]"><QrCode className="h-4 w-4 text-[#1769E8]" /></span><span>QR access with an end time<span className="block font-normal text-slate-500">Stop it any time</span></span></div>
-          <div className="absolute bottom-10 left-4 hidden sm:block rounded-xl bg-[#102447] p-3 text-white shadow-lg w-44"><p className="text-[10px] text-blue-200">Example card, not a real person</p><p className="mt-2 text-sm font-bold">Example Name</p><p className="font-mono text-[11px] text-blue-300">SW-XXXX-XXXX</p></div>
+          <div className="absolute bottom-10 left-4 hidden sm:block rounded-xl bg-[#102447] p-3 text-white shadow-lg w-44"><p className="text-[11px] text-blue-200">Example card, not a real person</p><p className="mt-2 text-sm font-bold">Example Name</p><p className="font-mono text-[11px] text-blue-300">SW-XXXX-XXXX</p></div>
         </div>
       </div>
       <div className="border-y border-slate-200 bg-white">

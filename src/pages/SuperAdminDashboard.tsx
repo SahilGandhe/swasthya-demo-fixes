@@ -24,9 +24,9 @@ const ConsentMetrics: React.FC = () => {
   if (!m) return null;
   const rows: Array<[string, number]> = [['Access requests made', m.requested], ['Waiting for the patient', m.waiting], ['Access active now', m.active_now], ['Approved so far', m.approved_ever], ['Declined by patients', m.declined], ['Stopped by patients', m.stopped_by_patient], ['Ended when time ran out', m.ended_by_time], ['Record lists opened by organisations', m.record_list_opens]];
   return (
-    <section className="space-y-2"><h2 className="text-base font-semibold text-[#102447]">Consent</h2>
+    <section className="space-y-2"><h2 className="text-base font-semibold text-[#123047]">Consent</h2>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{rows.map(([l, v]) => (
-        <div key={l} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">{l}</p><p className="mt-1 text-2xl font-bold text-[#102447]">{v}</p></div>))}</div>
+        <div key={l} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">{l}</p><p className="mt-1 text-2xl font-bold text-[#123047]">{v}</p></div>))}</div>
       <p className="text-xs text-slate-500">Counts from the real request history. {m.audit_rows} entries in the tamper-evident audit log.</p></section>
   );
 };
@@ -55,13 +55,13 @@ export const SuperAdminDashboard: React.FC = () => {
   return (
     <div className="max-w-6xl space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-[#102447]">Admin panel</h1>
+        <h1 className="text-xl font-bold text-[#123047]">Admin panel</h1>
         <p className="text-sm text-slate-600 mt-1">Accounts and activity. Medical records are never shown here, and your actions are logged.</p>
       </div>
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-200">
         {TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px ${tab === k ? 'border-[#1769E8] text-[#1769E8]' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>
+            className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px ${tab === k ? 'border-[#087F8C] text-[#087F8C]' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>
         ))}
       </div>
       {loading && dataTab !== tab && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading</div>}
@@ -69,7 +69,7 @@ export const SuperAdminDashboard: React.FC = () => {
       {data && dataTab === tab && tab === 'overview' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {([['Patients', data.counts.users], ['Active accounts', data.counts.active_users], ['Suspended', data.counts.suspended_users], ['Active QR sessions', data.counts.active_sessions], ['QR sessions created', data.counts.total_sessions], ['Successful viewer opens', data.counts.viewer_accesses], ['Open support requests', data.counts.open_requests]] as Array<[string, number]>).map(([l, v]) => (
-            <div key={l} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">{l}</p><p className="mt-1 text-2xl font-bold text-[#102447]">{v}</p></div>
+            <div key={l} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">{l}</p><p className="mt-1 text-2xl font-bold text-[#123047]">{v}</p></div>
           ))}
         </div>
       )}
@@ -82,7 +82,7 @@ export const SuperAdminDashboard: React.FC = () => {
           {data.users.map((u: any) => (
             <tr key={u.id}><td className={td}>{u.full_name}</td><td className={`${td} font-mono`}>{u.health_id ?? '-'}</td><td className={td}>{u.email ?? '-'}</td><td className={td}>{fmt(u.created_at)}</td>
               <td className={td}><span className={`rounded-full px-2.5 py-0.5 text-xs ${u.status === 'active' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>{u.status}</span></td>
-              <td className={td}>{u.status === 'deleted' ? <span className="text-xs text-slate-500">Deleted by owner</span> : <button className="text-xs font-semibold text-[#1769E8] hover:underline" onClick={() => {
+              <td className={td}>{u.status === 'deleted' ? <span className="text-xs text-slate-500">Deleted by owner</span> : <button className="text-xs font-semibold text-[#087F8C] hover:underline" onClick={() => {
                 const next = u.status === 'active' ? 'suspended' : 'active';
                 if (next === 'suspended' && !window.confirm(`Suspend ${u.full_name}? They are signed out and their QR sessions are revoked.`)) return;
                 act(`/api/admin/users/${u.id}/status`, 'PATCH', { status: next }, next === 'active' ? 'Account reactivated.' : 'Account suspended.');
@@ -109,9 +109,9 @@ export const SuperAdminDashboard: React.FC = () => {
           {(data.profiles ?? []).length === 0 && <p className="text-sm text-slate-500">No profiles waiting.</p>}
           {(data.profiles ?? []).map((r: any) => (
             <div key={r.patient_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4">
-              <div><p className="text-sm font-semibold text-[#102447]">{r.full_name} <span className="font-mono text-xs text-slate-500">{r.health_id}</span></p><p className="text-xs text-slate-500">DOB {r.date_of_birth} · {r.govt_id_type === 'pan' ? 'PAN' : 'Aadhaar'} ****{r.govt_id_last4} · made by {r.created_by === 'hospital' ? 'a hospital' : 'the patient'} · asked {String(r.profile_requested_at).slice(0, 10)}</p></div>
+              <div><p className="text-sm font-semibold text-[#123047]">{r.full_name} <span className="font-mono text-xs text-slate-500">{r.health_id}</span></p><p className="text-xs text-slate-500">DOB {r.date_of_birth} · {r.govt_id_type === 'pan' ? 'PAN' : 'Aadhaar'} ****{r.govt_id_last4} · made by {r.created_by === 'hospital' ? 'a hospital' : 'the patient'} · asked {String(r.profile_requested_at).slice(0, 10)}</p></div>
               <div className="flex gap-2">
-                <button onClick={() => act(`/api/admin/profiles/${r.patient_id}/decide`, 'POST', { decision: 'approved' }, 'Profile approved.')} className="rounded-lg bg-[#1769E8] px-3 py-1.5 text-xs font-semibold text-white">Approve</button>
+                <button onClick={() => act(`/api/admin/profiles/${r.patient_id}/decide`, 'POST', { decision: 'approved' }, 'Profile approved.')} className="rounded-lg bg-[#087F8C] px-3 py-1.5 text-xs font-semibold text-white">Approve</button>
                 <button onClick={() => act(`/api/admin/profiles/${r.patient_id}/decide`, 'POST', { decision: 'rejected' }, 'Profile rejected.')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">Reject</button>
               </div>
             </div>
@@ -124,7 +124,7 @@ export const SuperAdminDashboard: React.FC = () => {
           {(data.hospitals ?? []).length === 0 && <p className="text-sm text-slate-500">No hospitals registered.</p>}
           {(data.hospitals ?? []).map((h: any) => (
             <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4">
-              <div><p className="text-sm font-semibold text-[#102447]">{h.name}</p><p className="text-xs text-slate-500">{h.org_type === 'insurer' ? 'Insurer' : 'Hospital'} · {h.city} · {h.status} · {h.uploads ?? 0} uploads</p></div>
+              <div><p className="text-sm font-semibold text-[#123047]">{h.name}</p><p className="text-xs text-slate-500">{h.org_type === 'insurer' ? 'Insurer' : 'Hospital'} · {h.city} · {h.status} · {h.uploads ?? 0} uploads</p></div>
               <button onClick={() => act(`/api/admin/hospitals/${h.id}`, 'PATCH', { status: h.status === 'active' ? 'suspended' : 'active' }, 'Hospital updated.')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">{h.status === 'active' ? 'Suspend' : 'Re-activate'}</button>
             </div>
           ))}
@@ -137,7 +137,7 @@ export const SuperAdminDashboard: React.FC = () => {
           {data.tickets.map((t: any) => (
             <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div><p className="text-sm font-semibold text-[#102447]">{t.subject}</p><p className="text-xs text-slate-500">{t.user_name} · {t.category.replace('_', ' ')} · {fmt(t.created_at)}</p></div>
+                <div><p className="text-sm font-semibold text-[#123047]">{t.subject}</p><p className="text-xs text-slate-500">{t.user_name} · {t.category.replace('_', ' ')} · {fmt(t.created_at)}</p></div>
                 <select aria-label="Status" value={t.status} onChange={(e) => act(`/api/admin/support/${t.id}`, 'PATCH', { status: e.target.value }, 'Status updated.')} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
                   {['open', 'in_progress', 'resolved', 'closed'].map((s) => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
                 </select>
@@ -145,10 +145,10 @@ export const SuperAdminDashboard: React.FC = () => {
               <p className="mt-2 text-sm text-slate-700 whitespace-pre-wrap break-words">{t.description}</p>
             </div>
           ))}
-          {data.messages?.length > 0 && <h2 className="pt-4 text-base font-semibold text-[#102447]">Contact form messages</h2>}
+          {data.messages?.length > 0 && <h2 className="pt-4 text-base font-semibold text-[#123047]">Contact form messages</h2>}
           {data.messages?.map((m: any) => (
             <div key={m.id} className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-sm font-semibold text-[#102447]">{m.name} <span className="font-normal text-slate-500">· {m.email} · {fmt(m.created_at)}</span></p>
+              <p className="text-sm font-semibold text-[#123047]">{m.name} <span className="font-normal text-slate-500">· {m.email} · {fmt(m.created_at)}</span></p>
               <p className="mt-2 text-sm text-slate-700 whitespace-pre-wrap break-words">{m.message}</p>
             </div>
           ))}
@@ -167,7 +167,7 @@ export const SuperAdminDashboard: React.FC = () => {
             <p>Email sending: <b className={data.email_provider === 'none' ? 'text-amber-700' : 'text-emerald-700'}>{data.email_provider === 'none' ? 'not set up (verification and reset links are not sent)' : data.email_provider}</b></p>
             <p>Error alerts: <b className={data.error_alerts ? 'text-emerald-700' : 'text-amber-700'}>{data.error_alerts ? 'on' : 'off (set ERROR_WEBHOOK_URL)'}</b></p>
             <p>Uptime monitoring: <b className={data.uptime_ping ? 'text-emerald-700' : 'text-amber-700'}>{data.uptime_ping ? 'on' : 'off (set UPTIME_PING_URL)'}</b></p>
-            <p><a href="/api/admin/audit-export" download className="font-semibold text-[#1769E8] underline">Download audit log (CSV)</a></p>
+            <p><a href="/api/admin/audit-export" download className="font-semibold text-[#087F8C] underline">Download audit log (CSV)</a></p>
             <p>Data storage: <b className={data.persistent_storage === false ? 'text-amber-700' : 'text-emerald-700'}>{data.persistent_storage === false ? 'not on a separate volume (resets on redeploy)' : data.persistent_storage ? 'separate volume' : 'unknown'}</b></p>
           </div>
         </div>)}

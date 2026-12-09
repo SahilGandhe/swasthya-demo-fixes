@@ -7,8 +7,8 @@ import { BarChart, ListBars, Panel, StatCard, monthLabel, CATNAME } from '../com
 import { HospitalPortal } from './HospitalPages';
 import { HospitalArt } from '../components/HospitalArt';
 
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#102447] focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
-const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#1769E8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
+const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#06636D] disabled:opacity-60';
 const dt = (s?: string | null) => s ? new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'None yet';
 const ACCESS: Record<string, string> = { none: 'No request', pending: 'Waiting', approved: 'Allowed', denied: 'Declined', revoked: 'Taken back', expired: 'Ended' };
 
@@ -18,16 +18,16 @@ interface Ap { id: string; requested_date: string; requested_time: string; statu
 
 const PatientTable: React.FC<{ rows: Pt[]; limit?: number }> = ({ rows, limit }) => {
   const list = limit ? rows.slice(0, limit) : rows;
-  if (list.length === 0) return <div className="flex flex-col items-center gap-2 rounded-lg bg-slate-50 p-6 text-center"><Users className="h-8 w-8 text-[#9CC3FA]" /><p className="text-sm text-slate-600">No patients yet. Create a profile or upload a report for a Health ID and they appear here.</p></div>;
+  if (list.length === 0) return <div className="flex flex-col items-center gap-2 rounded-lg bg-slate-50 p-6 text-center"><Users className="h-8 w-8 text-[#7CCBD3]" /><p className="text-sm text-slate-600">No patients yet. Create a profile or upload a report for a Health ID and they appear here.</p></div>;
   return (
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
       <thead><tr className="border-b border-slate-200 text-xs text-slate-500"><th className="py-2 pr-3 font-semibold">Patient</th><th className="py-2 pr-3 font-semibold">Health ID</th><th className="py-2 pr-3 font-semibold">Reports</th><th className="hidden py-2 pr-3 font-semibold sm:table-cell">Last upload</th><th className="py-2 font-semibold">Access</th></tr></thead>
       <tbody>{list.map((r) => (
         <tr key={r.health_id} className="border-b border-slate-100">
-          <td className="py-2.5 pr-3 font-medium text-[#102447]">{r.full_name}</td>
-          <td className="py-2.5 pr-3"><Link className="whitespace-nowrap font-mono text-xs text-[#1769E8] hover:underline" to={`/hospital/patients?id=${r.health_id}`}>{r.health_id}</Link></td>
+          <td className="py-2.5 pr-3 font-medium text-[#123047]">{r.full_name}</td>
+          <td className="py-2.5 pr-3"><Link className="whitespace-nowrap font-mono text-xs text-[#087F8C] hover:underline" to={`/hospital/patients?id=${r.health_id}`}>{r.health_id}</Link></td>
           <td className="py-2.5 pr-3 text-slate-600">{r.uploads}</td><td className="hidden py-2.5 pr-3 text-slate-600 sm:table-cell">{dt(r.last_upload)}</td>
-          <td className="py-2.5"><span className="rounded-full bg-[#E8F0FD] px-2.5 py-0.5 text-xs font-semibold text-[#1257C4]">{ACCESS[r.access] ?? r.access}</span></td>
+          <td className="py-2.5"><span className="rounded-full bg-[#E6F9F6] px-2.5 py-0.5 text-xs font-semibold text-[#06636D]">{ACCESS[r.access] ?? r.access}</span></td>
         </tr>))}</tbody></table></div>
   );
 };
@@ -49,7 +49,7 @@ export const HospitalDashboard: React.FC = () => {
   return (
     <div className="max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div><h1 className="text-xl sm:text-2xl font-bold text-[#102447]">{me?.hospital.name ?? 'Hospital dashboard'}</h1><p className="text-sm text-slate-600">{me ? `${me.hospital.city} · signed in as ${me.staff_name}` : 'Loading'}</p></div>
+        <div><h1 className="text-xl sm:text-2xl font-bold text-[#123047]">{me?.hospital.name ?? 'Hospital dashboard'}</h1><p className="text-sm text-slate-600">{me ? `${me.hospital.city} · signed in as ${me.staff_name}` : 'Loading'}</p></div>
         <HospitalArt className="hidden h-20 w-32 sm:block" />
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -67,11 +67,11 @@ export const HospitalDashboard: React.FC = () => {
               <button className={btnCls} aria-label="Find patient"><Search className="h-4 w-4" /></button>
             </form>
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {[['/hospital/scan', ScanLine, 'Scan QR'], ['/hospital/upload', FileUp, 'Upload'], ['/hospital/patients', UserPlus, 'New patient']].map(([to, Icon, label]) => { const I = Icon as typeof Users; return <Link key={String(label)} to={String(to)} className="flex flex-col items-center gap-1 rounded-xl bg-[#E8F0FD] p-3 text-center text-xs font-semibold text-[#102447] hover:bg-[#d9e7fc]"><I className="h-5 w-5 text-[#1769E8]" />{String(label)}</Link>; })}
+              {[['/hospital/scan', ScanLine, 'Scan QR'], ['/hospital/upload', FileUp, 'Upload'], ['/hospital/patients', UserPlus, 'New patient']].map(([to, Icon, label]) => { const I = Icon as typeof Users; return <Link key={String(label)} to={String(to)} className="flex flex-col items-center gap-1 rounded-xl bg-[#E6F9F6] p-3 text-center text-xs font-semibold text-[#123047] hover:bg-[#D5F0F2]"><I className="h-5 w-5 text-[#087F8C]" />{String(label)}</Link>; })}
             </div>
           </Panel>
           <Panel title="Upcoming appointments" icon={Clock} action={{ to: '/hospital/appointments', label: 'Manage' }}>
-            {upcoming.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No confirmed appointments ahead.</p> : <ul className="divide-y divide-slate-100">{upcoming.slice(0, 4).map((a) => <li key={a.id} className="py-2 text-sm"><span className="font-medium text-[#102447]">{a.full_name}</span><span className="block text-xs text-slate-500">{dt(a.requested_date + 'T00:00:00')}, {a.requested_time}</span></li>)}</ul>}
+            {upcoming.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No confirmed appointments ahead.</p> : <ul className="divide-y divide-slate-100">{upcoming.slice(0, 4).map((a) => <li key={a.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{a.full_name}</span><span className="block text-xs text-slate-500">{dt(a.requested_date + 'T00:00:00')}, {a.requested_time}</span></li>)}</ul>}
           </Panel>
         </div>
       </div>
@@ -115,10 +115,10 @@ export const HospitalScan: React.FC = () => {
   };
   return (
     <div className="max-w-2xl space-y-6">
-      <div><h1 className="text-xl sm:text-2xl font-bold text-[#102447]">Scan QR</h1><p className="text-sm text-slate-600">Scan the patient's SWASTHYA QR to see only what they chose to share, until it ends.</p></div>
+      <div><h1 className="text-xl sm:text-2xl font-bold text-[#123047]">Scan QR</h1><p className="text-sm text-slate-600">Scan the patient's SWASTHYA QR to see only what they chose to share, until it ends.</p></div>
       <Panel title="Scan with camera" icon={Camera}>
         {cam ? <div id="qr-reader" className="overflow-hidden rounded-xl" /> : (
-          <div className="flex flex-col items-center gap-3 rounded-xl bg-[#E8F0FD] p-8 text-center"><ScanLine className="h-12 w-12 text-[#1769E8]" /><button onClick={start} className={btnCls}>Start camera</button></div>
+          <div className="flex flex-col items-center gap-3 rounded-xl bg-[#E6F9F6] p-8 text-center"><ScanLine className="h-12 w-12 text-[#087F8C]" /><button onClick={start} className={btnCls}>Start camera</button></div>
         )}
         {cam && <button onClick={() => void stop()} className="mt-3 text-sm font-semibold text-slate-600 hover:underline">Stop camera</button>}
       </Panel>
@@ -140,7 +140,7 @@ export const HospitalAnalytics: React.FC = () => {
   const st = (r: Array<{ status: string; c: number }>) => r.map((x) => ({ label: x.status.charAt(0).toUpperCase() + x.status.slice(1), value: x.c }));
   return (
     <div className="max-w-6xl space-y-6">
-      <div><h1 className="text-xl sm:text-2xl font-bold text-[#102447]">Analytics</h1><p className="text-sm text-slate-600">Counts from this hospital's own activity in SWASTHYA.</p></div>
+      <div><h1 className="text-xl sm:text-2xl font-bold text-[#123047]">Analytics</h1><p className="text-sm text-slate-600">Counts from this hospital's own activity in SWASTHYA.</p></div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Reports uploaded by month" icon={BarChart3}><BarChart data={d.uploads_by_month.map((x) => ({ label: monthLabel(x.m), value: x.c }))} empty="Upload a report to see this chart." /></Panel>
         <Panel title="Reports by type"><ListBars data={d.uploads_by_category.map((x) => ({ label: CATNAME[x.category] ?? x.category, value: x.c }))} empty="No reports uploaded yet." /></Panel>
@@ -164,13 +164,13 @@ export const HospitalStaff: React.FC = () => {
   const toggle = async (s: Staff) => { try { await apiFetch(`/api/hospital/staff/${s.id}/status`, { method: 'POST', body: JSON.stringify({ active: s.status !== 'active' }) }); await load(); } catch (x) { pushToast('error', x instanceof Error ? x.message : 'Could not update.'); } };
   return (
     <div className="max-w-5xl space-y-6">
-      <div><h1 className="text-xl sm:text-2xl font-bold text-[#102447]">Staff Management</h1><p className="text-sm text-slate-600">People who can sign in for this hospital.</p></div>
+      <div><h1 className="text-xl sm:text-2xl font-bold text-[#123047]">Staff Management</h1><p className="text-sm text-slate-600">People who can sign in for this hospital.</p></div>
       <Panel title="Staff" icon={Users}>
         {!d ? <Loader2 className="w-4 h-4 animate-spin text-slate-400" /> : <ul className="divide-y divide-slate-100">{d.staff.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E8F0FD] text-sm font-bold text-[#1769E8]">{s.full_name.charAt(0).toUpperCase()}</span><div><p className="text-sm font-semibold text-[#102447]">{s.full_name}{s.you ? ' (you)' : ''}</p><p className="text-xs text-slate-500">{s.email} · {s.role === 'admin' ? 'Admin' : 'Desk staff'}</p></div></div>
+            <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E6F9F6] text-sm font-bold text-[#087F8C]">{s.full_name.charAt(0).toUpperCase()}</span><div><p className="text-sm font-semibold text-[#123047]">{s.full_name}{s.you ? ' (you)' : ''}</p><p className="text-xs text-slate-500">{s.email} · {s.role === 'admin' ? 'Admin' : 'Desk staff'}</p></div></div>
             <div className="flex items-center gap-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.status === 'active' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{s.status === 'active' ? 'Active' : 'Disabled'}</span>
-              {d.is_admin && !s.you && <button onClick={() => toggle(s)} className="text-xs font-semibold text-[#1769E8] hover:underline">{s.status === 'active' ? 'Disable' : 'Enable'}</button>}</div>
+              {d.is_admin && !s.you && <button onClick={() => toggle(s)} className="text-xs font-semibold text-[#087F8C] hover:underline">{s.status === 'active' ? 'Disable' : 'Enable'}</button>}</div>
           </li>))}</ul>}
       </Panel>
       {d?.is_admin ? (

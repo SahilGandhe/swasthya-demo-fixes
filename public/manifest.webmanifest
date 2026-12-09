@@ -4,7 +4,7 @@
   "description": "Swasthya is a modern digital HealthTech platform designed to make healthcare information secure, accessible, and connected.",
   "start_url": "/",
   "display": "browser",
-  "background_color": "#F5FAFA",
+  "background_color": "#F4FAFC",
   "theme_color": "#0D9488",
   "icons": [
     {

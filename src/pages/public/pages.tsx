@@ -4,23 +4,23 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Building2, Lock, Check, CircleDashed, CreditCard, FileLock2, FileSignature, KeyRound, QrCode, ScrollText, ShieldCheck, Timer, UserRoundCheck } from 'lucide-react';
 
 const Section: React.FC<{ title?: string; children: React.ReactNode; tone?: 'white' | 'tint' }> = ({ title, children, tone = 'white' }) => (
-  <section className={tone === 'tint' ? 'bg-[#EAF1FD]' : 'bg-white'}>
-    <div className="mx-auto max-w-6xl px-5 py-12 sm:py-16">{title && <h2 className="text-2xl font-bold text-[#102447] mb-6">{title}</h2>}{children}</div>
+  <section className={tone === 'tint' ? 'bg-[#E9F5F7]' : 'bg-white'}>
+    <div className="mx-auto max-w-6xl px-5 py-12 sm:py-16">{title && <h2 className="text-2xl font-bold text-[#123047] mb-6">{title}</h2>}{children}</div>
   </section>
 );
 const PageHead: React.FC<{ title: string; lead: string }> = ({ title, lead }) => (
-  <div className="bg-[#EAF1FD] border-b border-slate-200"><div className="mx-auto max-w-6xl px-5 py-12 sm:py-16"><h1 className="text-3xl sm:text-4xl font-bold text-[#102447]">{title}</h1><p className="mt-3 max-w-2xl text-base text-slate-600">{lead}</p></div></div>
+  <div className="bg-[#E9F5F7] border-b border-slate-200"><div className="mx-auto max-w-6xl px-5 py-12 sm:py-16"><h1 className="text-3xl sm:text-4xl font-bold text-[#123047]">{title}</h1><p className="mt-3 max-w-2xl text-base text-slate-600">{lead}</p></div></div>
 );
 const Cta: React.FC = () => (
   <div className="mt-8 flex flex-wrap gap-3">
-    <Link to="/login?tab=register" className="rounded-lg bg-[#1769E8] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1257C4]">Create your Health ID</Link>
-    <Link to="/login" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#102447] hover:bg-slate-50">Try the demo</Link>
+    <Link to="/login?tab=register" className="rounded-lg bg-[#087F8C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#06636D]">Create your Health ID</Link>
+    <Link to="/login" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">Try the demo</Link>
   </div>
 );
 const Card: React.FC<{ icon: React.ComponentType<{ className?: string }>; title: string; text: string }> = ({ icon: Icon, title, text }) => (
   <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E8F0FD] text-[#1769E8]"><Icon className="w-5 h-5" /></span>
-    <h3 className="mt-3 text-base font-semibold text-[#102447]">{title}</h3>
+    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E6F9F6] text-[#087F8C]"><Icon className="w-5 h-5" /></span>
+    <h3 className="mt-3 text-base font-semibold text-[#123047]">{title}</h3>
     <p className="mt-1 text-sm text-slate-600">{text}</p>
   </div>
 );
@@ -28,8 +28,8 @@ const Steps: React.FC<{ items: Array<[string, string]> }> = ({ items }) => (
   <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     {items.map(([t, d], i) => (
       <li key={t} className="rounded-xl border border-slate-200 bg-white p-5">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#102447] text-sm font-semibold text-white">{i + 1}</span>
-        <h3 className="mt-3 text-base font-semibold text-[#102447]">{t}</h3><p className="mt-1 text-sm text-slate-600">{d}</p>
+        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#123047] text-sm font-semibold text-white">{i + 1}</span>
+        <h3 className="mt-3 text-base font-semibold text-[#123047]">{t}</h3><p className="mt-1 text-sm text-slate-600">{d}</p>
       </li>
     ))}
   </ol>
@@ -44,31 +44,31 @@ const STEPS: Array<[string, string]> = [
 
 export const HomePage: React.FC = () => (
   <>
-    <div className="bg-[#F5F8FE]">
+    <div className="bg-[#EFF8FA]">
       <div className="mx-auto max-w-6xl px-5 py-14 sm:py-20 grid gap-12 lg:grid-cols-2 items-center">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1769E8]/20 bg-white px-3 py-1 text-xs font-semibold text-[#1769E8]"><ShieldCheck className="h-3.5 w-3.5" /> Patient-controlled access</span>
-          <h1 className="mt-4 text-4xl sm:text-5xl font-bold leading-tight text-[#102447]">Your Health.<br /><span className="text-[#1769E8]">One Secure Digital Identity.</span></h1>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#087F8C]/20 bg-white px-3 py-1 text-xs font-semibold text-[#087F8C]"><ShieldCheck className="h-3.5 w-3.5" /> Patient-controlled access</span>
+          <h1 className="mt-4 text-4xl sm:text-5xl font-bold leading-tight text-[#123047]">Your Health.<br /><span className="text-[#087F8C]">One Secure Digital Identity.</span></h1>
           <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-xl">SWASTHYA gives you a Health ID and a private record vault. Hospitals add reports and ask for access with a reason. You decide, and every step is recorded.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/login?tab=register" className="rounded-lg bg-[#1769E8] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1257C4]">Get Started</Link>
-            <Link to="/for-hospitals" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#102447] hover:bg-slate-50">For hospitals</Link>
-            <Link to="/login" className="px-3 py-3 text-sm font-semibold text-[#1769E8] hover:underline">Try the demo</Link>
+            <Link to="/login?tab=register" className="rounded-lg bg-[#087F8C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#06636D]">Get Started</Link>
+            <Link to="/for-hospitals" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">For hospitals</Link>
+            <Link to="/login" className="px-3 py-3 text-sm font-semibold text-[#087F8C] hover:underline">Try the demo</Link>
           </div>
         </div>
         <div className="relative w-full max-w-lg justify-self-center lg:justify-self-end pb-6">
           <HospitalArt className="w-full rounded-3xl shadow-xl" />
-          <div className="absolute -top-3 left-3 sm:-left-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0FD]"><Lock className="h-4 w-4 text-[#1769E8]" /></span><span>Encrypted at rest<span className="block font-normal text-slate-500">Each file has its own key</span></span></div>
-          <div className="absolute -bottom-2 right-3 sm:-right-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#102447]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0FD]"><QrCode className="h-4 w-4 text-[#1769E8]" /></span><span>QR access with an end time<span className="block font-normal text-slate-500">Stop it any time</span></span></div>
-          <div className="absolute bottom-10 left-4 hidden sm:block rounded-xl bg-[#102447] p-3 text-white shadow-lg w-44"><p className="text-[11px] text-blue-200">Example card, not a real person</p><p className="mt-2 text-sm font-bold">Example Name</p><p className="font-mono text-[11px] text-blue-300">SW-XXXX-XXXX</p></div>
+          <div className="absolute -top-3 left-3 sm:-left-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#123047]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E6F9F6]"><Lock className="h-4 w-4 text-[#087F8C]" /></span><span>Encrypted at rest<span className="block font-normal text-slate-500">Each file has its own key</span></span></div>
+          <div className="absolute -bottom-2 right-3 sm:-right-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-md text-xs font-semibold text-[#123047]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E6F9F6]"><QrCode className="h-4 w-4 text-[#087F8C]" /></span><span>QR access with an end time<span className="block font-normal text-slate-500">Stop it any time</span></span></div>
+          <div className="absolute bottom-10 left-4 hidden sm:block rounded-xl bg-[#123047] p-3 text-white shadow-lg w-44"><p className="text-[11px] text-teal-200">Example card, not a real person</p><p className="mt-2 text-sm font-bold">Example Name</p><p className="font-mono text-[11px] text-teal-300">SW-XXXX-XXXX</p></div>
         </div>
       </div>
       <div className="border-y border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-5 py-6 grid gap-4 grid-cols-2 lg:grid-cols-4 text-sm font-semibold text-[#102447]">
-          <div className="flex items-center gap-2"><CreditCard className="h-5 w-5 text-[#1769E8]" /> Digital Health ID</div>
-          <div className="flex items-center gap-2"><FileSignature className="h-5 w-5 text-[#1769E8]" /> Medical Records</div>
-          <div className="flex items-center gap-2"><FileLock2 className="h-5 w-5 text-[#1769E8]" /> Secure and Encrypted</div>
-          <div className="flex items-center gap-2"><Building2 className="h-5 w-5 text-[#1769E8]" /> Hospital Desk</div>
+        <div className="mx-auto max-w-6xl px-5 py-6 grid gap-4 grid-cols-2 lg:grid-cols-4 text-sm font-semibold text-[#123047]">
+          <div className="flex items-center gap-2"><CreditCard className="h-5 w-5 text-[#087F8C]" /> Digital Health ID</div>
+          <div className="flex items-center gap-2"><FileSignature className="h-5 w-5 text-[#087F8C]" /> Medical Records</div>
+          <div className="flex items-center gap-2"><FileLock2 className="h-5 w-5 text-[#087F8C]" /> Secure and Encrypted</div>
+          <div className="flex items-center gap-2"><Building2 className="h-5 w-5 text-[#087F8C]" /> Hospital Desk</div>
         </div>
       </div>
     </div>
@@ -91,13 +91,13 @@ export const HomePage: React.FC = () => (
     <Section title="Where the product stands">
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-semibold text-[#102447]">Built and working</p>
+          <p className="text-sm font-semibold text-[#123047]">Built and working</p>
           <ul className="mt-3 space-y-2 text-sm text-slate-700">
-            {['Health ID and health card', 'Encrypted record vault, with a timeline and source labels', 'QR sharing with expiry, optional PIN and revoke', 'Consent requests with purpose, record types and duration', 'Access history and a tamper-evident audit log', 'Hospital and insurer desks, appointments, simple hospital staff accounts'].map((t) => <li key={t} className="flex gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0 text-[#1769E8]" />{t}</li>)}
+            {['Health ID and health card', 'Encrypted record vault, with a timeline and source labels', 'QR sharing with expiry, optional PIN and revoke', 'Consent requests with purpose, record types and duration', 'Access history and a tamper-evident audit log', 'Hospital and insurer desks, appointments, simple hospital staff accounts'].map((t) => <li key={t} className="flex gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0 text-[#087F8C]" />{t}</li>)}
           </ul>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-semibold text-[#102447]">Planned, not built yet</p>
+          <p className="text-sm font-semibold text-[#123047]">Planned, not built yet</p>
           <ul className="mt-3 space-y-2 text-sm text-slate-700">
             {['FHIR and ABDM integration (not built, not certified)', 'Family and caregiver access', 'Independent security audit', 'Fine-grained staff roles inside a hospital'].map((t) => <li key={t} className="flex gap-2"><CircleDashed className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />{t}</li>)}
           </ul>
@@ -105,8 +105,8 @@ export const HomePage: React.FC = () => (
         </div>
       </div>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link to="/login?tab=register" className="rounded-lg bg-[#1769E8] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1257C4]">Create your Health ID</Link>
-        <Link to="/contact?topic=pilot" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#102447] hover:bg-slate-50">Hospital? Request a pilot</Link>
+        <Link to="/login?tab=register" className="rounded-lg bg-[#087F8C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#06636D]">Create your Health ID</Link>
+        <Link to="/contact?topic=pilot" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">Hospital? Request a pilot</Link>
       </div>
     </Section>
   </>
@@ -128,9 +128,9 @@ export const ForHospitalsPage: React.FC = () => (
         <Card icon={ScrollText} title="Everything is recorded" text="Your requests and every time you open a record list are saved and shown to the patient." />
       </div>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link to="/hospital/register" className="rounded-lg bg-[#1769E8] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1257C4]">Register your hospital</Link>
-        <Link to="/insurer/register" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#102447] hover:bg-slate-50">Register as an insurer</Link>
-        <Link to="/contact?topic=pilot" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#102447] hover:bg-slate-50">Request a pilot</Link>
+        <Link to="/hospital/register" className="rounded-lg bg-[#087F8C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#06636D]">Register your hospital</Link>
+        <Link to="/insurer/register" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">Register as an insurer</Link>
+        <Link to="/contact?topic=pilot" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#123047] hover:bg-slate-50">Request a pilot</Link>
       </div>
       <p className="mt-6 max-w-2xl text-xs text-slate-500">SWASTHYA is in active development. It does not replace your hospital software. Please use sample data while you try it.</p>
     </Section>
@@ -195,7 +195,7 @@ export const PrivacySecurityPage: React.FC = () => (
         <Card icon={ShieldCheck} title="Limits on abuse" text="Sign-in, uploads and viewer links are rate limited. Uploads are scanned." />
         <Card icon={UserRoundCheck} title="Admins can't read records" text="Administrators manage accounts and support. They do not see your medical content." />
       </div>
-      <p className="mt-6 max-w-2xl text-sm text-slate-600">Not done yet: an independent security audit, and FHIR or ABDM integration. We do not claim either. No system is perfectly secure. If you find a problem, please tell us on the <Link to="/contact" className="text-[#1769E8] font-semibold underline">contact page</Link>.</p>
+      <p className="mt-6 max-w-2xl text-sm text-slate-600">Not done yet: an independent security audit, and FHIR or ABDM integration. We do not claim either. No system is perfectly secure. If you find a problem, please tell us on the <Link to="/contact" className="text-[#087F8C] font-semibold underline">contact page</Link>.</p>
     </Section>
   </>
 );
@@ -219,7 +219,7 @@ export const ContactPage: React.FC = () => {
   const [f, setF] = useState({ name: '', email: '', message: sp.get('topic') === 'pilot' ? 'I would like to try SWASTHYA at my clinic or hospital. ' : '' });
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
   const [err, setErr] = useState<string | null>(null);
-  const cls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
+  const cls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setState('busy'); setErr(null);
     try {
@@ -241,7 +241,7 @@ export const ContactPage: React.FC = () => {
             <div><label htmlFor="c-email" className="block text-xs font-semibold text-slate-600 mb-1">Email</label><input id="c-email" type="email" className={cls} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required maxLength={200} /></div>
             <div><label htmlFor="c-msg" className="block text-xs font-semibold text-slate-600 mb-1">Message</label><textarea id="c-msg" rows={5} className={cls} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} required minLength={5} maxLength={3000} /></div>
             {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
-            <button disabled={state === 'busy'} className="rounded-lg bg-[#1769E8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60">{state === 'busy' ? 'Sending' : 'Send message'}</button>
+            <button disabled={state === 'busy'} className="rounded-lg bg-[#087F8C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#06636D] disabled:opacity-60">{state === 'busy' ? 'Sending' : 'Send message'}</button>
           </form>
         )}
       </Section>
@@ -252,7 +252,7 @@ export const ContactPage: React.FC = () => {
 const Prose: React.FC<{ title: string; lead: string; items: Array<[string, string]> }> = ({ title, lead, items }) => (
   <>
     <PageHead title={title} lead={lead} />
-    <Section><div className="max-w-2xl space-y-6">{items.map(([h, t]) => <div key={h}><h2 className="text-lg font-semibold text-[#102447]">{h}</h2><p className="mt-1 text-sm text-slate-700">{t}</p></div>)}</div></Section>
+    <Section><div className="max-w-2xl space-y-6">{items.map(([h, t]) => <div key={h}><h2 className="text-lg font-semibold text-[#123047]">{h}</h2><p className="mt-1 text-sm text-slate-700">{t}</p></div>)}</div></Section>
   </>
 );
 

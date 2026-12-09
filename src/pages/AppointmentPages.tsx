@@ -4,9 +4,9 @@ import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { Panel, StatusChip } from '../components/ui';
 
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#102447] focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
-const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#1769E8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60';
+const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#06636D] disabled:opacity-60';
 const fmt = (d: string, t: string) => `${new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${t}`;
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -33,7 +33,7 @@ export const PatientAppointments: React.FC = () => {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <div><h1 className="text-xl sm:text-2xl font-bold text-[#102447]">Appointments</h1><p className="text-sm text-slate-600">Ask a hospital for a time. It is a request until the hospital confirms it.</p></div>
+      <div><h1 className="text-xl sm:text-2xl font-bold text-[#123047]">Appointments</h1><p className="text-sm text-slate-600">Ask a hospital for a time. It is a request until the hospital confirms it.</p></div>
       {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
       <div className="grid gap-6 lg:grid-cols-5">
         <Panel title="Request an appointment" icon={CalendarDays} className="lg:col-span-2">
@@ -54,7 +54,7 @@ export const PatientAppointments: React.FC = () => {
         <div className="space-y-6 lg:col-span-3">
           <Panel title="Upcoming" icon={Clock}>
             {list === null ? <Loader2 className="w-4 h-4 animate-spin text-slate-400" /> : upcoming.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 rounded-lg bg-slate-50 p-6 text-center"><Hospital className="h-8 w-8 text-[#9CC3FA]" /><p className="text-sm text-slate-600">No upcoming appointments. Send a request on the left.</p></div>
+              <div className="flex flex-col items-center gap-2 rounded-lg bg-slate-50 p-6 text-center"><Hospital className="h-8 w-8 text-[#7CCBD3]" /><p className="text-sm text-slate-600">No upcoming appointments. Send a request on the left.</p></div>
             ) : <ul className="divide-y divide-slate-100">{upcoming.map((a) => <Row key={a.id} a={a} onCancel={cancel} />)}</ul>}
           </Panel>
           {past.length > 0 && <Panel title="Earlier"><ul className="divide-y divide-slate-100">{past.map((a) => <Row key={a.id} a={a} />)}</ul></Panel>}
@@ -66,7 +66,7 @@ export const PatientAppointments: React.FC = () => {
 
 const Row: React.FC<{ a: Appt; onCancel?: (id: string) => void }> = ({ a, onCancel }) => (
   <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-    <div className="min-w-0"><p className="text-sm font-semibold text-[#102447]">{a.hospital_name}{a.city ? `, ${a.city}` : ''}</p><p className="text-xs text-slate-600">{fmt(a.requested_date, a.requested_time)}{a.reason ? ` · ${a.reason}` : ''}</p>{a.hospital_note && <p className="text-xs text-slate-500">Hospital note: {a.hospital_note}</p>}</div>
+    <div className="min-w-0"><p className="text-sm font-semibold text-[#123047]">{a.hospital_name}{a.city ? `, ${a.city}` : ''}</p><p className="text-xs text-slate-600">{fmt(a.requested_date, a.requested_time)}{a.reason ? ` · ${a.reason}` : ''}</p>{a.hospital_note && <p className="text-xs text-slate-500">Hospital note: {a.hospital_note}</p>}</div>
     <div className="flex items-center gap-2"><StatusChip status={a.status} />{onCancel && ['requested', 'confirmed'].includes(a.status) && <button onClick={() => onCancel(a.id)} className="text-xs font-semibold text-red-700 hover:underline">Cancel</button>}</div>
   </li>
 );
@@ -80,15 +80,15 @@ export const HospitalAppointments: React.FC = () => {
   const decide = async (id: string, decision: string) => { try { await apiFetch(`/api/appointments/${id}/decide`, { method: 'POST', body: JSON.stringify({ decision }) }); pushToast('success', 'Updated. The patient is notified.'); await load(); } catch (x) { pushToast('error', x instanceof Error ? x.message : 'Could not update.'); } };
   return (
     <div className="max-w-5xl space-y-6">
-      <div><h1 className="text-xl sm:text-2xl font-bold text-[#102447]">Appointments</h1><p className="text-sm text-slate-600">Requests from patients. Confirm, decline or mark as done.</p></div>
+      <div><h1 className="text-xl sm:text-2xl font-bold text-[#123047]">Appointments</h1><p className="text-sm text-slate-600">Requests from patients. Confirm, decline or mark as done.</p></div>
       <Panel title="All requests" icon={CalendarDays}>
-        {list === null ? <Loader2 className="w-4 h-4 animate-spin text-slate-400" /> : list.length === 0 ? <div className="flex flex-col items-center gap-2 rounded-lg bg-slate-50 p-6 text-center"><CalendarDays className="h-8 w-8 text-[#9CC3FA]" /><p className="text-sm text-slate-600">No requests yet. Patients book from their Appointments page.</p></div> : (
+        {list === null ? <Loader2 className="w-4 h-4 animate-spin text-slate-400" /> : list.length === 0 ? <div className="flex flex-col items-center gap-2 rounded-lg bg-slate-50 p-6 text-center"><CalendarDays className="h-8 w-8 text-[#7CCBD3]" /><p className="text-sm text-slate-600">No requests yet. Patients book from their Appointments page.</p></div> : (
           <ul className="divide-y divide-slate-100">{list.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="min-w-0"><p className="text-sm font-semibold text-[#102447]">{a.full_name} <span className="font-mono text-xs font-normal text-slate-500">{a.health_id}</span></p><p className="text-xs text-slate-600">{fmt(a.requested_date, a.requested_time)}{a.reason ? ` · ${a.reason}` : ''}</p></div>
+              <div className="min-w-0"><p className="text-sm font-semibold text-[#123047]">{a.full_name} <span className="font-mono text-xs font-normal text-slate-500">{a.health_id}</span></p><p className="text-xs text-slate-600">{fmt(a.requested_date, a.requested_time)}{a.reason ? ` · ${a.reason}` : ''}</p></div>
               <div className="flex items-center gap-2"><StatusChip status={a.status} />
-                {a.status === 'requested' && <><button onClick={() => decide(a.id, 'confirm')} className="rounded-lg bg-[#1769E8] px-3 py-1.5 text-xs font-semibold text-white">Confirm</button><button onClick={() => decide(a.id, 'decline')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#102447]">Decline</button></>}
-                {a.status === 'confirmed' && <button onClick={() => decide(a.id, 'complete')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#102447]">Mark done</button>}
+                {a.status === 'requested' && <><button onClick={() => decide(a.id, 'confirm')} className="rounded-lg bg-[#087F8C] px-3 py-1.5 text-xs font-semibold text-white">Confirm</button><button onClick={() => decide(a.id, 'decline')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#123047]">Decline</button></>}
+                {a.status === 'confirmed' && <button onClick={() => decide(a.id, 'complete')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#123047]">Mark done</button>}
               </div>
             </li>))}</ul>
         )}

@@ -7,7 +7,7 @@ import { useAuthStore } from '../store/useAuthStore';
 interface Sec { mfa_enabled: boolean; password_changed_at: string | null; is_patient: boolean }
 const card = 'bg-white border border-slate-200 rounded-xl p-5 space-y-3';
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm';
-const btn = 'px-4 py-2 bg-blue-700 text-white rounded-lg text-xs font-semibold hover:bg-blue-800 disabled:opacity-60';
+const btn = 'px-4 py-2 bg-teal-700 text-white rounded-lg text-xs font-semibold hover:bg-teal-800 disabled:opacity-60';
 
 export const AccountSecurityPage: React.FC = () => {
   const { pushToast, logout } = useAuthStore();
@@ -36,14 +36,14 @@ export const AccountSecurityPage: React.FC = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
       <section className={card}>
-        <h2 className="text-sm font-semibold flex items-center gap-2"><KeyRound className="w-4 h-4 text-blue-700" />Change password</h2>
+        <h2 className="text-sm font-semibold flex items-center gap-2"><KeyRound className="w-4 h-4 text-teal-700" />Change password</h2>
         <input type="password" autoComplete="current-password" placeholder="Current password" value={cur} onChange={(e) => setCur(e.target.value)} className={input} />
         <input type="password" autoComplete="new-password" placeholder="New password (8+ characters)" value={next} onChange={(e) => setNext(e.target.value)} className={input} />
         <button className={btn} onClick={() => run(async () => { await post('/api/auth/change-password', { current_password: cur, new_password: next }); setCur(''); setNext(''); }, 'Password changed. Other devices were signed out.')}>Change password</button>
       </section>
 
       <section className={card}>
-        <h2 className="text-sm font-semibold flex items-center gap-2"><Smartphone className="w-4 h-4 text-blue-700" />Two-step sign-in (authenticator app)</h2>
+        <h2 className="text-sm font-semibold flex items-center gap-2"><Smartphone className="w-4 h-4 text-teal-700" />Two-step sign-in (authenticator app)</h2>
         {sec.mfa_enabled ? (
           <>
             <p className="text-xs text-emerald-800">On. Signing in needs a 6-digit code from your authenticator app.</p>
@@ -68,14 +68,14 @@ export const AccountSecurityPage: React.FC = () => {
       </section>
 
       <section className={card}>
-        <h2 className="text-sm font-semibold flex items-center gap-2"><LogOut className="w-4 h-4 text-blue-700" />Devices</h2>
+        <h2 className="text-sm font-semibold flex items-center gap-2"><LogOut className="w-4 h-4 text-teal-700" />Devices</h2>
         <p className="text-xs text-slate-600">Sign out of every browser and phone, including this one. Use it if you lost a device.</p>
         <button className="px-4 py-2 border border-rose-200 text-rose-700 rounded-lg text-xs" onClick={async () => { try { await post('/api/auth/logout-all'); logout(); } catch (e) { pushToast('error', e instanceof Error ? e.message : 'Failed'); } }}>Sign out everywhere</button>
       </section>
 
       {sec.is_patient && (
         <section className={`${card} xl:col-span-2`}>
-          <h2 className="text-sm font-semibold flex items-center gap-2"><Download className="w-4 h-4 text-blue-700" />Your data</h2>
+          <h2 className="text-sm font-semibold flex items-center gap-2"><Download className="w-4 h-4 text-teal-700" />Your data</h2>
           <p className="text-xs text-slate-600">Download your profile, medicines, document list, sharing sessions and access history as one file. Your uploaded files are not inside it, so download them from My Records first if you want to keep them.</p>
           <button className={btn} onClick={async () => {
             try {

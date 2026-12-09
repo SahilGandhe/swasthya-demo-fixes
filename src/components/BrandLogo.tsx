@@ -17,9 +17,9 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const textSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-xl' : 'text-lg';
 
   const artFill =
-    variant === 'light' ? '#9CC3FA' : variant === 'monochrome' ? 'currentColor' : '#1257C4';
+    variant === 'light' ? '#7CCBD3' : variant === 'monochrome' ? 'currentColor' : '#06636D';
   const wordmarkClass =
-    variant === 'light' ? 'text-white' : 'text-[#1257C4]';
+    variant === 'light' ? 'text-white' : 'text-[#06636D]';
 
   return (
     <div className="inline-flex items-center gap-2.5 shrink-0">
@@ -49,7 +49,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             SWASTHYA
           </span>
           {showTagline && (
-            <span className={`block text-[11px] font-sans font-medium mt-1 ${variant === 'light' ? 'text-blue-200' : 'text-[#1769E8]'}`}>
+            <span className={`block text-[11px] font-sans font-medium mt-1 ${variant === 'light' ? 'text-teal-200' : 'text-[#087F8C]'}`}>
               Healthcare. Connected. Simplified.
             </span>
           )}

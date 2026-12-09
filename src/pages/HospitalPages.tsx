@@ -6,9 +6,9 @@ import { useAuthStore } from '../store/useAuthStore';
 import { BrandLogo } from '../components/BrandLogo';
 import { AccessRequestForm, fmtExpiry, catLabel, type RequestDetails } from '../components/AccessRequestForm';
 
-const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#102447] focus:outline-none focus:ring-2 focus:ring-[#1769E8]/40 focus:border-[#1769E8]';
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#123047] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/40 focus:border-[#087F8C]';
 const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
-const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#1769E8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1257C4] disabled:opacity-60';
+const btnCls = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#087F8C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#06636D] disabled:opacity-60';
 const CATS: [string, string][] = [['lab_report', 'Lab report'], ['prescription', 'Prescription'], ['discharge_summary', 'Discharge summary'], ['radiology_dicom', 'Radiology'], ['consultation_note', 'Consultation note']];
 
 export const HospitalRegisterPage: React.FC = () => {
@@ -27,10 +27,10 @@ export const HospitalRegisterPage: React.FC = () => {
     } catch (x) { setErr(x instanceof Error ? x.message : 'Could not register.'); } finally { setBusy(false); }
   };
   return (
-    <div className="min-h-screen bg-[#F5F8FE]">
+    <div className="min-h-screen bg-[#EFF8FA]">
       <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center"><Link to="/"><BrandLogo variant="default" size="md" /></Link></header>
       <main className="mx-auto max-w-md px-4 py-10">
-        <h1 className="text-2xl font-bold text-[#102447]">Register your hospital</h1>
+        <h1 className="text-2xl font-bold text-[#123047]">Register your hospital</h1>
         <p className="mt-1 text-sm text-slate-600">Free for hospitals and patients. You can add reports to a patient's profile with their Health ID. You see only what you upload, unless the patient approves more.</p>
         <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
           <div><label htmlFor="h-n" className={labelCls}>Hospital name</label><input id="h-n" className={inputCls} value={f.hospital_name} onChange={(e) => setF({ ...f, hospital_name: e.target.value })} required minLength={2} /></div>
@@ -101,26 +101,26 @@ export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean; u
 
   const docList = (docs: DocRow[]) => docs.length === 0 ? <p className="text-sm text-slate-500">Nothing here yet.</p> : (
     <ul className="divide-y divide-slate-100">{docs.map((d) => (
-      <li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#102447]">{d.title}</span> <span className="text-slate-500">· {catLabel(d.category)} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>
+      <li key={d.id} className="py-2 text-sm"><span className="font-medium text-[#123047]">{d.title}</span> <span className="text-slate-500">· {catLabel(d.category)} · {d.document_date}{d.facility_name ? ` · ${d.facility_name}` : ''}</span></li>
     ))}</ul>
   );
 
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-xl font-bold text-[#102447]">{heading ?? (me ? me.hospital.name : 'Hospital desk')}</h1>
+        <h1 className="text-xl font-bold text-[#123047]">{heading ?? (me ? me.hospital.name : 'Hospital desk')}</h1>
         <p className="text-sm text-slate-600">{uploadOnly ? 'Find the patient by Health ID, then add a PDF, PNG or JPG report to their profile.' : heading ? '' : me ? `${me.hospital.city} · signed in as ${me.staff_name} · ${me.total_uploads} ${me.total_uploads === 1 ? 'report' : 'reports'} uploaded` : ''}</p>
       </div>
       {showStats && me?.usage && (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([['Reports uploaded', me.total_uploads], ['Patients with reports', me.usage.patients_with_uploads], ['Access requests sent', me.usage.requests_sent], ['Waiting / active now', `${me.usage.waiting} / ${me.usage.access_active}`]] as Array<[string, string | number]>).map(([l, v]) => (
-            <div key={l} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-500">{l}</dt><dd className="mt-0.5 text-xl font-bold text-[#102447]">{v}</dd></div>
+            <div key={l} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-500">{l}</dt><dd className="mt-0.5 text-xl font-bold text-[#123047]">{v}</dd></div>
           ))}
         </dl>
       )}
       <div className="flex gap-2">
-        <button onClick={() => { setView('lookup'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'lookup' ? 'bg-[#1769E8] text-white' : 'bg-white border border-slate-300 text-[#102447]'}`}>Find patient</button>
-        {!uploadOnly && <button onClick={() => { setView('create'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'create' ? 'bg-[#1769E8] text-white' : 'bg-white border border-slate-300 text-[#102447]'}`}>New patient</button>}
+        <button onClick={() => { setView('lookup'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'lookup' ? 'bg-[#087F8C] text-white' : 'bg-white border border-slate-300 text-[#123047]'}`}>Find patient</button>
+        {!uploadOnly && <button onClick={() => { setView('create'); setErr(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === 'create' ? 'bg-[#087F8C] text-white' : 'bg-white border border-slate-300 text-[#123047]'}`}>New patient</button>}
       </div>
       {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
 
@@ -147,17 +147,17 @@ export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean; u
             <input aria-label="Health ID" className={inputCls} placeholder="Health ID, like SW-XXXX" value={hid} onChange={(e) => setHid(e.target.value)} required />
             <button className={btnCls} disabled={busy}>Find</button>
           </form>
-          {!p && uploadOnly && !busy && <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#9CC3FA] bg-white p-10 text-center"><FileUp className="h-10 w-10 text-[#1769E8]" /><p className="text-sm font-semibold text-[#102447]">Enter a Health ID to start</p><p className="text-xs text-slate-500">Uploads open once the patient profile is approved.</p></div>}
+          {!p && uploadOnly && !busy && <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#7CCBD3] bg-white p-10 text-center"><FileUp className="h-10 w-10 text-[#087F8C]" /><p className="text-sm font-semibold text-[#123047]">Enter a Health ID to start</p><p className="text-xs text-slate-500">Uploads open once the patient profile is approved.</p></div>}
           {p && (
             <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5">
               <div>
-                <p className="text-lg font-semibold text-[#102447]">{p.full_name}</p>
+                <p className="text-lg font-semibold text-[#123047]">{p.full_name}</p>
                 <p className="text-sm text-slate-600">{p.health_id} · {p.gender} · DOB {p.date_of_birth}{p.blood_group ? ` · ${p.blood_group}` : ''}</p>
                 <p className="text-xs text-slate-500">{p.govt_id_on_file ? `ID on file: ${p.govt_id_on_file}` : 'No ID on file'} · {p.claimed ? 'Claimed by the patient' : 'Not claimed yet'}</p>
               </div>
               {p.profile_status && p.profile_status !== 'approved' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This profile is waiting for review (usually within 24 hours). Uploads and access requests open once it is approved.</p>}
               <form onSubmit={upload} className="space-y-3 rounded-xl bg-slate-50 p-4">
-                <p className="text-sm font-semibold text-[#102447]">Add a report</p>
+                <p className="text-sm font-semibold text-[#123047]">Add a report</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div><label htmlFor="u-t" className={labelCls}>Title</label><input id="u-t" className={inputCls} value={up.title} onChange={(e) => setUp({ ...up, title: e.target.value })} required maxLength={200} /></div>
                   <div><label htmlFor="u-c" className={labelCls}>Type</label><select id="u-c" className={inputCls} value={up.category} onChange={(e) => setUp({ ...up, category: e.target.value })}>{CATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
@@ -166,9 +166,9 @@ export const HospitalPortal: React.FC<{ heading?: string; showStats?: boolean; u
                 </div>
                 <button className={btnCls} disabled={busy || !file || (!!p.profile_status && p.profile_status !== 'approved')}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Upload to profile</button>
               </form>
-              <div><p className="mb-1 text-sm font-semibold text-[#102447]">Reports from this hospital</p>{docList(p.my_uploads)}</div>
+              <div><p className="mb-1 text-sm font-semibold text-[#123047]">Reports from this hospital</p>{docList(p.my_uploads)}</div>
               <div>
-                <p className="mb-1 text-sm font-semibold text-[#102447]">Full record</p>
+                <p className="mb-1 text-sm font-semibold text-[#123047]">Full record</p>
                 {p.access === 'approved' ? (<>
                   {p.grant && <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Allowed by the patient: {p.grant.categories.map(catLabel).join(', ')}. Ends {fmtExpiry(p.grant.expires_at)}.</p>}
                   {docList(p.all_documents)}</>) : p.access === 'pending' ? <p className="text-sm text-amber-700">Waiting for the patient to approve.</p> : (

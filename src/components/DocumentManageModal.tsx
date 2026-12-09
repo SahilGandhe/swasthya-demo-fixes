@@ -24,7 +24,7 @@ export const DocumentManageModal: React.FC<{ docId: string; title: string; onClo
         </div>
         <div className="p-5 text-sm text-slate-700 space-y-3">
           <p>To share this document, create a QR session and select it. You choose the expiry and can revoke it at any time.</p>
-          <Link to="/sharing" className="inline-block px-4 py-2 bg-blue-700 text-white rounded-lg text-sm font-semibold hover:bg-blue-800">Go to QR sharing</Link>
+          <Link to="/sharing" className="inline-block px-4 py-2 bg-teal-700 text-white rounded-lg text-sm font-semibold hover:bg-teal-800">Go to QR sharing</Link>
         </div>
         <div className="p-4 border-t border-slate-200 flex items-center justify-between gap-3">
           {!confirmDelete ? (

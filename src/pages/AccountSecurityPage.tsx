@@ -1,10 +1,73 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, KeyRound, Smartphone, LogOut, Download, Trash2 } from 'lucide-react';
+import { ShieldCheck, KeyRound, Smartphone, LogOut, Download, Trash2, Bell, MonitorSmartphone } from 'lucide-react';
 import QRCode from 'qrcode';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 
 interface Sec { mfa_enabled: boolean; password_changed_at: string | null; is_patient: boolean }
+interface Prefs { onboarding_email: boolean; login_alerts: boolean; security_alerts: boolean; product_updates: boolean }
+interface SignIn { at: string; device: string; browser: string; first_time: boolean }
+
+/** Notification switches and the recent sign-in list: what mail SWASTHYA sends and from where it was opened. */
+const NotificationsCard: React.FC = () => {
+  const { pushToast } = useAuthStore();
+  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [signIns, setSignIns] = useState<SignIn[]>([]);
+  useEffect(() => {
+    apiFetch<Prefs>('/api/notifications/prefs').then(setPrefs).catch(() => {});
+    apiFetch<{ sign_ins: SignIn[] }>('/api/notifications/sign-ins').then((r) => setSignIns(r.sign_ins)).catch(() => {});
+  }, []);
+  const save = async (next: Partial<Prefs>) => {
+    if (!prefs) return;
+    const merged = { ...prefs, ...next };
+    setPrefs(merged);
+    try {
+      const saved = await apiFetch<Prefs>('/api/notifications/prefs', { method: 'PUT', body: JSON.stringify(merged) });
+      setPrefs(saved);
+      pushToast('success', 'Notification settings saved.');
+    } catch (e) { pushToast('error', e instanceof Error ? e.message : 'Could not save.'); }
+  };
+  const rows: Array<[keyof Prefs, string, string, boolean]> = [
+    ['onboarding_email', 'Registration and account emails', 'Your welcome message, Health ID and registration document.', true],
+    ['login_alerts', 'New device sign-in alerts', 'One email the first time an account is opened from a device we have not seen.', true],
+    ['product_updates', 'Product updates', 'Occasional news about SWASTHYA. Off unless you turn it on.', false],
+  ];
+  return (
+    <section className={card}>
+      <h2 className="text-sm font-semibold flex items-center gap-2"><Bell className="w-4 h-4 text-teal-700" />Email notifications</h2>
+      {!prefs ? <p className="text-xs text-slate-500">Loading</p> : (
+        <div className="space-y-3">
+          {rows.map(([key, label, hint, locked]) => (
+            <div key={key} className="flex items-start justify-between gap-3">
+              <div className="min-w-0"><p className="text-xs font-semibold text-slate-800">{label}</p><p className="text-[11px] text-slate-500">{hint}</p></div>
+              <button
+                role="switch"
+                aria-checked={prefs[key]}
+                aria-label={label}
+                disabled={locked}
+                onClick={() => save({ [key]: !prefs[key] } as Partial<Prefs>)}
+                className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-50 ${prefs[key] ? 'bg-teal-700' : 'bg-slate-300'}`}
+              >
+                <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${prefs[key] ? 'left-[18px]' : 'left-0.5'}`} />
+              </button>
+            </div>
+          ))}
+          <p className="text-[11px] text-slate-500">Security emails about a password change or a new device are always sent, because they are the only warning you get.</p>
+        </div>
+      )}
+      <div className="border-t border-slate-100 pt-3 space-y-1.5">
+        <h3 className="text-xs font-semibold flex items-center gap-2 text-slate-800"><MonitorSmartphone className="w-4 h-4 text-teal-700" />Recent sign-ins</h3>
+        {signIns.length === 0 && <p className="text-[11px] text-slate-500">No sign-ins recorded yet.</p>}
+        {signIns.slice(0, 5).map((s, i) => (
+          <p key={`${s.at}-${i}`} className="text-[11px] text-slate-600">
+            {s.device} · {s.browser} · {new Date(s.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+            {s.first_time && <span className="ml-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">first time</span>}
+          </p>
+        ))}
+      </div>
+    </section>
+  );
+};
 const card = 'bg-white border border-slate-200 rounded-xl p-5 space-y-3';
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm';
 const btn = 'px-4 py-2 bg-teal-700 text-white rounded-lg text-xs font-semibold hover:bg-teal-800 disabled:opacity-60';
@@ -72,6 +135,8 @@ export const AccountSecurityPage: React.FC = () => {
         <p className="text-xs text-slate-600">Sign out of every browser and phone, including this one. Use it if you lost a device.</p>
         <button className="px-4 py-2 border border-rose-200 text-rose-700 rounded-lg text-xs" onClick={async () => { try { await post('/api/auth/logout-all'); logout(); } catch (e) { pushToast('error', e instanceof Error ? e.message : 'Failed'); } }}>Sign out everywhere</button>
       </section>
+
+      <NotificationsCard />
 
       {sec.is_patient && (
         <section className={`${card} xl:col-span-2`}>

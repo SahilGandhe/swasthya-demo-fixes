@@ -11,6 +11,7 @@ import { verifyAuditChain, auditEvent } from '../services/auditChain.ts';
 import { queueStats } from '../services/jobs.ts';
 import { alertsConfigured } from '../services/alerts.ts';
 import { emailProvider } from '../services/email.ts';
+import { mailProviderNote } from '../services/mailer.ts';
 import { keys } from '../services/keyManagement.ts';
 import { requireAuth, requireRole, type AuthedRequest } from '../middleware/auth.ts';
 import { compressIdleDocuments } from '../services/compression.ts';
@@ -68,12 +69,26 @@ router.get('/audit-export', ...admin, (req: AuthedRequest, res) => {
 
 router.get('/hospitals', ...admin, (_req, res) => {
   const rows = db.prepare(`
-    SELECT h.id, h.name, h.city, h.status, h.created_at, h.org_type,
+    SELECT h.id, h.name, h.city, h.status, h.created_at, h.org_type, h.verification_status, h.hospital_code,
       (SELECT COUNT(*) FROM users u WHERE u.hospital_id = h.id) AS staff_count,
       (SELECT COUNT(*) FROM medical_documents d WHERE d.source_hospital_id = h.id AND d.deleted_at IS NULL) AS uploads
     FROM hospitals h ORDER BY h.created_at DESC LIMIT 200
   `).all();
   res.json({ hospitals: rows });
+});
+
+// Registration review: a hospital is only shown as approved after an administrator looks at it.
+// This changes the label on the account, the confirmation email and the PDF; it never gates access
+// that the hospital already has, so an existing demo hospital keeps working.
+router.post('/hospitals/:id/verify', ...admin, (req: AuthedRequest, res) => {
+  const decision = (req.body as { decision?: string }).decision;
+  if (decision !== 'approved' && decision !== 'rejected' && decision !== 'pending') {
+    return res.status(400).json({ error: 'decision must be approved, rejected or pending.' });
+  }
+  const r = db.prepare('UPDATE hospitals SET verification_status = ? WHERE id = ?').run(decision, req.params.id);
+  if (!r.changes) return res.status(404).json({ error: 'Hospital not found.' });
+  auditEvent({ actor: req.user!.id, action: `HOSPITAL_${decision.toUpperCase()}`, subject: String(req.params.id), ip: req.ip });
+  res.json({ ok: true, verification_status: decision });
 });
 
 router.patch('/hospitals/:id', ...admin, (req, res) => {
@@ -207,6 +222,7 @@ router.get('/system', ...admin, (_req: AuthedRequest, res) => {
     key_provider: { name: keys.name, production_grade: keys.production_grade },
     persistent_storage: persistentStorage(),
     email_provider: emailProvider(),
+    email_provider_note: mailProviderNote(),
     error_alerts: alertsConfigured(),
     uptime_ping: Boolean(process.env.UPTIME_PING_URL),
     audit_chain: verifyAuditChain(),

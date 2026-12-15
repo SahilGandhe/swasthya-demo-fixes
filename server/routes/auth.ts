@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { sendEmailToken, consumeEmailToken, peekEmailToken } from '../services/email.ts';
+import { issueEmailToken, consumeEmailToken, peekEmailToken } from '../services/email.ts';
+import { queueRegistrationEmail, queueVerificationEmail, queuePasswordResetEmail, queueLoginAlert, loginAlertBody } from '../services/emailOnboarding.ts';
+import { issuePatientHealthId, activeHealthIdFor } from '../services/healthId.ts';
 import { hashPassword, verifyPassword, needsRehash, passwordPolicyError } from '../services/passwords.ts';
 import { newSecret, wrapSecret, unwrapSecret, verifyTotp, otpauthUri, toBase32 } from '../services/totp.ts';
 import { auditEvent } from '../services/auditChain.ts';
@@ -44,13 +46,6 @@ const RegisterSchema = z.object({
   id_consent: z.literal(true),
 });
 
-function generateUniqueHealthId(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const part = (len: number) =>
-    Array.from({ length: len }, () => chars[crypto.randomInt(0, chars.length)]).join('');
-  return `SW-${part(4)}-${part(4)}`;
-}
-
 router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   const parsed = RegisterSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -88,8 +83,7 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   const now = new Date().toISOString();
   const userId = `usr-${crypto.randomUUID()}`;
   const patientId = `pat-${crypto.randomUUID()}`;
-  const healthId = generateUniqueHealthId();
-  
+  let healthId = '';
 
   db.exec('BEGIN');
   try {
@@ -105,10 +99,8 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   `).run(patientId, userId, data.date_of_birth, data.gender, data.blood_group, data.has_smartphone ? 1 : 0, data.jurisdiction, now,
     data.govt_id_type, last4(normalizedId), idHash, now, process.env.PROFILE_APPROVAL === 'off' ? 'approved' : 'pending', now);
 
-  db.prepare(`
-    INSERT INTO patient_health_ids (id, patient_id, health_id, qr_token_secret, status, issued_at)
-    VALUES (?, ?, ?, ?, 'active', ?)
-  `).run(`hid-${crypto.randomUUID()}`, patientId, healthId, crypto.randomBytes(16).toString('hex'), now);
+  // One generator for every Health ID in the product (services/healthId.ts), inside this transaction.
+  healthId = issuePatientHealthId(patientId, now);
 
   db.prepare(`
     INSERT INTO patient_profiles (id, patient_id, chronic_conditions_json, allergies_json, baseline_notes, updated_at)
@@ -118,7 +110,21 @@ router.post('/register', rateLimit(20, 60_000), async (req, res) => {
   db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 
-  if (emailVal) await sendEmailToken(userId, emailVal, 'verify').catch((e) => console.warn('[email] verification send failed:', e instanceof Error ? e.message : e));
+  // Registration never waits on mail: the onboarding email is queued and sent by a background job.
+  if (emailVal) {
+    const verifyToken = issueEmailToken(userId, 'verify');
+    queueRegistrationEmail({
+      accountType: 'patient',
+      userId,
+      email: emailVal,
+      name: data.full_name,
+      patientId,
+      healthId,
+      phone: phoneVal,
+      verifyToken,
+      registeredAt: now,
+    });
+  }
 
   const authUser = {
     id: userId,
@@ -173,6 +179,17 @@ router.post('/claim', rateLimit(10, 10 * 60_000), async (req, res) => {
     .run(emailVal, passwordHash, row.user_id);
   db.prepare('UPDATE patients SET claimed = 1 WHERE id = ?').run(row.patient_id);
   auditEvent({ actor: row.user_id, action: 'PROFILE_CLAIMED', subject: row.patient_id, detail: '', ip: req.ip });
+  const claimedHealthId = activeHealthIdFor(row.patient_id) ?? d.health_id.trim().toUpperCase();
+  queueRegistrationEmail({
+    accountType: 'patient',
+    userId: row.user_id,
+    email: emailVal,
+    name: row.full_name,
+    patientId: row.patient_id,
+    healthId: claimedHealthId,
+    phone: null,
+    registeredAt: new Date().toISOString(),
+  });
   const authUser = {
     id: row.user_id,
     email: emailVal,
@@ -198,6 +215,25 @@ const LoginSchema = z.object({
 // Pre-computed hash used to spend the same bcrypt time when the account does not exist,
 // so response time does not reveal which emails/phones are registered.
 const DUMMY_HASH_P = hashPassword('not-a-real-password');
+
+/**
+ * Sign-in history plus the "new device" alert. The device fingerprint is a hash of the user agent
+ * (never the raw IP), so a patient on a moving mobile connection is not alerted every day, while a
+ * genuinely new browser is. One alert per device, ever.
+ */
+function recordLoginActivity(req: { headers: Record<string, unknown>; ip?: string }, user: { id: string; email: string | null; full_name: string }) {
+  const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+  const deviceHash = crypto.createHash('sha256').update(ua || 'unknown').digest('hex').slice(0, 32);
+  const ipHash = crypto.createHash('sha256').update(`${req.ip ?? ''}|${process.env.TOKEN_HASH_PEPPER || 'swasthya'}`).digest('hex').slice(0, 32);
+  const seen = db.prepare('SELECT 1 AS x FROM login_activity WHERE user_id = ? AND device_hash = ? LIMIT 1').get(user.id, deviceHash);
+  const isNew = !seen;
+  db.prepare('INSERT INTO login_activity (id, user_id, ts, ip_hash, device_hash, user_agent, new_device) VALUES (?,?,?,?,?,?,?)')
+    .run(`la-${crypto.randomUUID()}`, user.id, new Date().toISOString(), ipHash, deviceHash, ua, isNew ? 1 : 0);
+  if (isNew && user.email) {
+    const { device, browser } = loginAlertBody(ua);
+    queueLoginAlert({ userId: user.id, email: user.email, name: user.full_name, at: new Date().toISOString(), device, browser }, deviceHash);
+  }
+}
 
 router.post('/login', rateLimit(30, 60_000), async (req, res) => {
   const parsed = LoginSchema.safeParse(req.body);
@@ -262,6 +298,7 @@ router.post('/login', rateLimit(30, 60_000), async (req, res) => {
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), userRow.id);
   }
   appendAudit({ actor: userRow.id, action: 'auth.login', target: userRow.id, detail: { ip: req.ip } });
+  try { recordLoginActivity(req, { id: userRow.id, email: userRow.email, full_name: userRow.full_name }); } catch { /* never block a sign-in on the alert */ }
 
   const authUser = {
     id: userRow.id,
@@ -368,14 +405,19 @@ router.post('/resend-verification', requireAuth, rateLimit(5, 10 * 60_000), asyn
   const row = db.prepare('SELECT email, is_verified FROM users WHERE id = ?').get(req.user!.id) as { email: string | null; is_verified: number };
   if (row.is_verified) return res.json({ ok: true, already: true });
   if (!row.email) return res.status(400).json({ error: 'No email address on this account.' });
-  await sendEmailToken(req.user!.id, row.email, 'verify');
+  const token = issueEmailToken(req.user!.id, 'verify');
+  queueVerificationEmail({ userId: req.user!.id, email: row.email, name: req.user!.full_name, token });
   res.json({ ok: true });
 });
 
 router.post('/forgot-password', rateLimit(5, 10 * 60_000), async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const row = email ? db.prepare("SELECT id, status FROM users WHERE email = ?").get(email) as { id: string; status: string } | undefined : undefined;
-  if (row && row.status === 'active') await sendEmailToken(row.id, email, 'reset').catch((e) => console.warn('[email] reset send failed:', e instanceof Error ? e.message : e));
+  if (row && row.status === 'active') {
+    const person = db.prepare('SELECT full_name FROM users WHERE id = ?').get(row.id) as { full_name: string } | undefined;
+    const token = issueEmailToken(row.id, 'reset');
+    queuePasswordResetEmail({ userId: row.id, email, name: person?.full_name ?? 'there', token });
+  }
   // Same answer whether or not the account exists.
   res.json({ ok: true, message: 'If that email has an account, a reset link is on its way.' });
 });

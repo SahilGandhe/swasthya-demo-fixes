@@ -204,8 +204,85 @@ export function runEnterpriseMigrations() {
     CREATE INDEX IF NOT EXISTS idx_appt_hospital ON appointments(hospital_id, requested_date);
   `);
 
+  // --- Registration email, digital ID documents and sign-in alerts (additive only) -------------
+  // Hospital verification: hospitals used to be usable the moment they signed up. They now carry an
+  // explicit review state, and everything created before this column existed counts as approved so
+  // no existing hospital loses its access or its dashboard.
+  addColumn('hospitals', 'verification_status', "TEXT NOT NULL DEFAULT 'pending'");
+  addColumn('hospitals', 'hospital_code', 'TEXT');
+  const onboardingMigrationDone = Boolean(
+    db.prepare('SELECT 1 AS x FROM schema_migrations WHERE id = ?').get('2026-12-15-registration-email-onboarding')
+  );
+  if (!onboardingMigrationDone) {
+    // First run of this migration: hospitals that already existed were in use before the review
+    // state existed, so they count as approved rather than being retro-actively un-verified.
+    db.prepare("UPDATE hospitals SET verification_status = 'approved' WHERE hospital_code IS NULL").run();
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_hospitals_code ON hospitals(hospital_code) WHERE hospital_code IS NOT NULL');
+
+  db.exec(`
+    -- One row per outgoing message: the delivery log the admin dashboard reads and retries.
+    CREATE TABLE IF NOT EXISTS email_log (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      to_email TEXT NOT NULL,
+      account_type TEXT NOT NULL,
+      template TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'onboarding',
+      subject TEXT NOT NULL,
+      dedupe_key TEXT,
+      status TEXT NOT NULL DEFAULT 'queued'
+        CHECK(status IN ('queued','sending','sent','delivered','failed','skipped')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      provider TEXT,
+      provider_message_id TEXT,
+      last_error TEXT,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      sent_at TEXT,
+      delivered_at TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_email_log_dedupe ON email_log(dedupe_key) WHERE dedupe_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_email_log_created ON email_log(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_email_log_status ON email_log(status, created_at DESC);
+
+    -- Which notification categories a person wants. Absent row means the defaults below.
+    CREATE TABLE IF NOT EXISTS notification_prefs (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      onboarding_email INTEGER NOT NULL DEFAULT 1,
+      login_alerts INTEGER NOT NULL DEFAULT 1,
+      security_alerts INTEGER NOT NULL DEFAULT 1,
+      product_updates INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+
+    -- Sign-in history. The IP and device are stored hashed: enough to spot a new device, not a log of addresses.
+    CREATE TABLE IF NOT EXISTS login_activity (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ts TEXT NOT NULL,
+      ip_hash TEXT,
+      device_hash TEXT NOT NULL,
+      user_agent TEXT NOT NULL DEFAULT '',
+      new_device INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_login_activity_user ON login_activity(user_id, ts DESC);
+
+    -- Administrator switches per notification category.
+    CREATE TABLE IF NOT EXISTS email_template_settings (
+      template TEXT PRIMARY KEY,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+  `);
+
   db.prepare('INSERT OR IGNORE INTO schema_migrations (id, applied_at) VALUES (?, ?)').run(
     '2026-11-28-enterprise-layer',
+    new Date().toISOString()
+  );
+  db.prepare('INSERT OR IGNORE INTO schema_migrations (id, applied_at) VALUES (?, ?)').run(
+    '2026-12-15-registration-email-onboarding',
     new Date().toISOString()
   );
 }

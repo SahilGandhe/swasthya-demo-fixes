@@ -91,15 +91,33 @@ export const HospitalPatients: React.FC = () => {
 };
 export const HospitalUpload: React.FC = () => <HospitalPortal heading="Upload Reports" showStats={false} uploadOnly />;
 
+interface ScanPatient {
+  health_id: string; full_name: string; access: string; profile_status: string;
+  my_uploads: Array<{ id: string; title: string; category: string; document_date: string }>;
+}
+
 export const HospitalScan: React.FC = () => {
   const nav = useNavigate();
   const [link, setLink] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [cam, setCam] = useState(false);
+  const [found, setFound] = useState<ScanPatient | null>(null);
+  const [busy, setBusy] = useState(false);
   const scanner = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const open = useCallback((raw: string) => {
-    const m = raw.match(/\/health-access\/([A-Za-z0-9_-]{20,})/) ?? (/^[A-Za-z0-9_-]{40,}$/.test(raw.trim()) ? [null, raw.trim()] : null);
-    if (!m) { setErr('This is not a SWASTHYA QR link.'); return; }
+    const text = raw.trim();
+    // The Health ID printed on a patient's registration PDF is the QR on that document, so a scan
+    // of it looks the patient up at the desk instead of opening a sharing link.
+    if (/^SW-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(text)) {
+      setErr(null); setFound(null); setBusy(true);
+      apiFetch<ScanPatient>(`/api/hospital/patient/${encodeURIComponent(text.toUpperCase())}`)
+        .then(setFound)
+        .catch((e) => setErr(e instanceof Error ? e.message : 'No SWASTHYA profile found for this Health ID.'))
+        .finally(() => setBusy(false));
+      return;
+    }
+    const m = text.match(/\/health-access\/([A-Za-z0-9_-]{20,})/) ?? (/^[A-Za-z0-9_-]{40,}$/.test(text) ? [null, text] : null);
+    if (!m) { setErr('This is not a SWASTHYA QR link or Health ID.'); return; }
     nav(`/health-access/${m[1]}`);
   }, [nav]);
   const stop = useCallback(async () => { try { await scanner.current?.stop(); scanner.current?.clear(); } catch { /* ignore */ } scanner.current = null; setCam(false); }, []);
@@ -128,6 +146,18 @@ export const HospitalScan: React.FC = () => {
           <button className={btnCls}>Open</button>
         </form>
         {err && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+        {busy && <p className="mt-3 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Looking up the Health ID</p>}
+        {found && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-sm font-semibold text-[#123047]">{found.full_name} <span className="ml-1 font-mono text-xs text-slate-500">{found.health_id}</span></p>
+            <p className="mt-1 text-xs text-slate-500">Access: {ACCESS[found.access] ?? found.access} · Profile: {found.profile_status} · {found.my_uploads.length} report(s) uploaded by this hospital</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link to={`/hospital/upload?id=${found.health_id}`} className={btnCls}>Upload a report</Link>
+              <Link to={`/hospital/patients?id=${found.health_id}`} className="inline-flex items-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Open patient</Link>
+            </div>
+            <p className="mt-3 text-[11px] text-slate-500">Only what this hospital uploaded is visible here. Anything more needs the patient to approve a request.</p>
+          </div>
+        )}
       </Panel>
     </div>
   );

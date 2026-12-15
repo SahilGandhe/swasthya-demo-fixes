@@ -9,6 +9,7 @@ import { createServer as createViteServer } from 'vite';
 import { db, UPLOAD_ROOT, runMigrations, seedDatabaseIfEmpty } from './server/db.ts';
 import { runEnterpriseMigrations } from './server/migrations.ts';
 import { startWorker } from './server/services/jobs.ts';
+import { registerEmailJobs } from './server/services/emailOnboarding.ts';
 import { registerUploadJobs, encryptLegacyDocuments } from './server/services/uploadProcessing.ts';
 import uploadsRoutes from './server/routes/uploads.ts';
 import authRoutes from './server/routes/auth.ts';
@@ -21,6 +22,8 @@ import appointmentRoutes from './server/routes/appointments.ts';
 import { compressIdleDocuments } from './server/services/compression.ts';
 import insurerRoutes from './server/routes/insurer.ts';
 import meRoutes from './server/routes/me.ts';
+import adminEmailRoutes from './server/routes/adminEmail.ts';
+import notificationRoutes from './server/routes/notifications.ts';
 
 // A failed background task (for example a document-processing worker) must never take the whole
 // service down for every user: log a short, non-sensitive line and keep serving.
@@ -39,6 +42,7 @@ async function startServer() {
   runEnterpriseMigrations();
   seedDatabaseIfEmpty();
   registerUploadJobs();
+  registerEmailJobs();
   await encryptLegacyDocuments();
   // Idle-file compression: once a day, plus shortly after start.
   const runCompression = () => compressIdleDocuments().then((r) => { if (r.compressed) console.log(`[storage] compressed ${r.compressed} idle file(s), saved ${r.saved_bytes} bytes`); }).catch(() => {});
@@ -150,6 +154,8 @@ async function startServer() {
 app.use('/api/hospital', hospitalRoutes);
   app.use('/api/appointments', appointmentRoutes);
 app.use('/api/insurer', insurerRoutes);
+  app.use('/api/admin/email', adminEmailRoutes);
+  app.use('/api/notifications', notificationRoutes);
 
   // Unknown API routes return JSON instead of falling through to the HTML app shell.
   app.use('/api', (_req, res) => {

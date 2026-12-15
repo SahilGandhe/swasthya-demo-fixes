@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
+import { EmailAutomationPanel } from '../components/EmailAutomationPanel';
 
-type Tab = 'overview' | 'users' | 'sessions' | 'logs' | 'profiles' | 'hospitals' | 'support' | 'system';
-const TABS: Array<[Tab, string]> = [['overview', 'Overview'], ['users', 'Users'], ['sessions', 'QR sessions'], ['logs', 'Access log'], ['profiles', 'Profiles'], ['hospitals', 'Hospitals & insurers'], ['support', 'Support'], ['system', 'System']];
+type Tab = 'overview' | 'users' | 'sessions' | 'logs' | 'profiles' | 'hospitals' | 'email' | 'support' | 'system';
+const TABS: Array<[Tab, string]> = [['overview', 'Overview'], ['users', 'Users'], ['sessions', 'QR sessions'], ['logs', 'Access log'], ['profiles', 'Profiles'], ['hospitals', 'Hospitals & insurers'], ['email', 'Email automation'], ['support', 'Support'], ['system', 'System']];
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const th = 'px-3 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap';
 const td = 'px-3 py-2.5 text-sm text-slate-800 whitespace-nowrap';
@@ -40,6 +41,8 @@ export const SuperAdminDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    // The email panel loads its own data (summary, log and templates in parallel).
+    if (tab === 'email') { setLoading(false); return; }
     setLoading(true);
     const url = { overview: '/api/admin/overview', users: `/api/admin/users?q=${encodeURIComponent(q)}`, sessions: '/api/admin/sessions', logs: '/api/admin/access-logs', profiles: '/api/admin/profiles', hospitals: '/api/admin/hospitals', support: '/api/admin/support', system: '/api/admin/system' }[tab];
     try { const d = await apiFetch(url); setData(d); setDataTab(tab); } catch (e) { setData(null); setDataTab(null); pushToast('error', e instanceof Error ? e.message : 'Could not load.'); }
@@ -64,7 +67,9 @@ export const SuperAdminDashboard: React.FC = () => {
             className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px ${tab === k ? 'border-[#087F8C] text-[#087F8C]' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>
         ))}
       </div>
-      {loading && dataTab !== tab && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading</div>}
+      {loading && dataTab !== tab && tab !== 'email' && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading</div>}
+
+      {tab === 'email' && <EmailAutomationPanel />}
 
       {data && dataTab === tab && tab === 'overview' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -124,8 +129,21 @@ export const SuperAdminDashboard: React.FC = () => {
           {(data.hospitals ?? []).length === 0 && <p className="text-sm text-slate-500">No hospitals registered.</p>}
           {(data.hospitals ?? []).map((h: any) => (
             <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4">
-              <div><p className="text-sm font-semibold text-[#123047]">{h.name}</p><p className="text-xs text-slate-500">{h.org_type === 'insurer' ? 'Insurer' : 'Hospital'} · {h.city} · {h.status} · {h.uploads ?? 0} uploads</p></div>
-              <button onClick={() => act(`/api/admin/hospitals/${h.id}`, 'PATCH', { status: h.status === 'active' ? 'suspended' : 'active' }, 'Hospital updated.')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">{h.status === 'active' ? 'Suspend' : 'Re-activate'}</button>
+              <div>
+                <p className="text-sm font-semibold text-[#123047]">{h.name} {h.hospital_code && <span className="ml-1 font-mono text-xs text-slate-500">{h.hospital_code}</span>}</p>
+                <p className="text-xs text-slate-500">{h.org_type === 'insurer' ? 'Insurer' : 'Hospital'} · {h.city} · {h.status} · {h.uploads ?? 0} uploads</p>
+                <p className="mt-1 text-xs">
+                  <span className={`rounded-full px-2 py-0.5 font-semibold ${h.verification_status === 'approved' ? 'bg-emerald-50 text-emerald-800' : h.verification_status === 'rejected' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800'}`}>
+                    {h.verification_status === 'approved' ? 'Verified' : h.verification_status === 'rejected' ? 'Rejected' : 'Pending verification'}
+                  </span>
+                  <span className="ml-2 text-slate-500">This is the status shown in its confirmation email and PDF.</span>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {h.verification_status !== 'approved' && <button onClick={() => act(`/api/admin/hospitals/${h.id}/verify`, 'POST', { decision: 'approved' }, 'Registration approved.')} className="rounded-lg bg-[#087F8C] px-3 py-1.5 text-xs font-semibold text-white">Approve registration</button>}
+                {h.verification_status !== 'rejected' && <button onClick={() => act(`/api/admin/hospitals/${h.id}/verify`, 'POST', { decision: 'rejected' }, 'Registration rejected.')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">Reject</button>}
+                <button onClick={() => act(`/api/admin/hospitals/${h.id}`, 'PATCH', { status: h.status === 'active' ? 'suspended' : 'active' }, 'Hospital updated.')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">{h.status === 'active' ? 'Suspend' : 'Re-activate'}</button>
+              </div>
             </div>
           ))}
         </div>

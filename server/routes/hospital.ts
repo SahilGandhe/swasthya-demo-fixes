@@ -17,6 +17,8 @@ import { StreamScanner } from '../services/scanner.ts';
 import { storageFor } from '../services/compression.ts';
 import { auditEvent } from '../services/auditChain.ts';
 import { RequestDetailsSchema, activeGrant, expireDueAccess, recordConsentEvent, logRecordsViewed, parseCats, CATEGORIES } from '../services/consent.ts';
+import { issuePatientHealthId, issueHospitalCode } from '../services/healthId.ts';
+import { queueRegistrationEmail } from '../services/emailOnboarding.ts';
 
 const router = Router();
 const hospitalOnly = [requireAuth, requireRole('hospital')] as const;
@@ -24,10 +26,10 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 
 
 const PATIENT_QUOTA = Number(process.env.PATIENT_QUOTA_BYTES || 1024 * 1024 * 1024);
 
-function myHospital(req: AuthedRequest): { id: string; name: string; city: string; status: string } | null {
+function myHospital(req: AuthedRequest): { id: string; name: string; city: string; status: string; verification_status: string; hospital_code: string | null } | null {
   const hid = req.user!.hospital_id;
   if (!hid) return null;
-  const h = db.prepare('SELECT id, name, city, status FROM hospitals WHERE id = ?').get(hid) as any;
+  const h = db.prepare('SELECT id, name, city, status, verification_status, hospital_code FROM hospitals WHERE id = ?').get(hid) as any;
   return h ?? null;
 }
 
@@ -72,16 +74,34 @@ router.post('/register', rateLimit(10, 60_000), async (req, res) => {
   const userId = `usr-${crypto.randomUUID()}`;
   const passwordHash = await hashPassword(d.password);
   db.exec('BEGIN');
+  let hospitalCode = '';
   try {
-    db.prepare('INSERT INTO hospitals (id, name, city, status, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(hospitalId, d.hospital_name.trim(), d.city.trim(), 'active', now);
+    // A new registration starts unverified: nothing in the product or the email may describe it as
+    // approved until an administrator reviews it. Access to the portal itself is unchanged.
+    db.prepare("INSERT INTO hospitals (id, name, city, status, created_at, verification_status) VALUES (?, ?, ?, 'active', ?, 'pending')")
+      .run(hospitalId, d.hospital_name.trim(), d.city.trim(), now);
     db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
       VALUES (?, ?, NULL, ?, ?, 'hospital', 'en', 0, 1, 'active', ?, ?)`)
       .run(userId, email, passwordHash, d.staff_name.trim(), now, hospitalId);
+    hospitalCode = issueHospitalCode(hospitalId);
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
   auditEvent({ actor: userId, action: 'HOSPITAL_REGISTERED', subject: hospitalId, detail: d.hospital_name, ip: req.ip });
-  res.status(201).json({ ok: true, hospital_id: hospitalId });
+  queueRegistrationEmail({
+    accountType: 'hospital',
+    userId,
+    email,
+    name: d.hospital_name.trim(),
+    hospitalId,
+    hospitalName: d.hospital_name.trim(),
+    hospitalCode,
+    city: d.city.trim(),
+    orgType: 'hospital',
+    staffName: d.staff_name.trim(),
+    verificationStatus: 'pending',
+    registeredAt: now,
+  });
+  res.status(201).json({ ok: true, hospital_id: hospitalId, hospital_code: hospitalCode, verification_status: 'pending' });
 });
 
 // Look up a patient by Health ID (what the front desk does). Returns profile basics and this
@@ -148,9 +168,7 @@ router.post('/patients', ...hospitalOnly, rateLimit(30, 60_000), (req: AuthedReq
   const now = new Date().toISOString();
   const userId = `usr-${crypto.randomUUID()}`;
   const patientId = `pat-${crypto.randomUUID()}`;
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const part = (len: number) => Array.from({ length: len }, () => chars[crypto.randomInt(0, chars.length)]).join('');
-  const healthId = `SW-${part(4)}-${part(4)}`;
+  let healthId = '';
   db.exec('BEGIN');
   try {
     // Placeholder login: no email/phone, unusable password, cannot sign in until the patient claims it.
@@ -162,9 +180,7 @@ router.post('/patients', ...hospitalOnly, rateLimit(30, 60_000), (req: AuthedReq
       VALUES (?, ?, ?, ?, ?, 1, 'IN', ?, ?, ?, ?, 'hospital', ?, 0, ?, ?)`)
       .run(patientId, userId, d.date_of_birth, d.gender, d.blood_group, now,
         d.govt_id_type, last4(normalized), hash, now, process.env.PROFILE_APPROVAL === 'off' ? 'approved' : 'pending', now);
-    db.prepare(`INSERT INTO patient_health_ids (id, patient_id, health_id, qr_token_secret, status, issued_at)
-      VALUES (?, ?, ?, ?, 'active', ?)`)
-      .run(`hid-${crypto.randomUUID()}`, patientId, healthId, crypto.randomBytes(16).toString('hex'), now);
+    healthId = issuePatientHealthId(patientId, now);
     db.prepare(`INSERT INTO patient_profiles (id, patient_id, chronic_conditions_json, allergies_json, baseline_notes, updated_at)
       VALUES (?, ?, '[]', '[]', ?, ?)`)
       .run(`prof-${crypto.randomUUID()}`, patientId, `Profile created at ${h.name}, ${h.city} (patient consented at the desk).`, now);

@@ -11,6 +11,8 @@ import { requireAuth, requireRole, rateLimit, type AuthedRequest } from '../midd
 import { hashPassword } from '../services/passwords.ts';
 import { auditEvent } from '../services/auditChain.ts';
 import { RequestDetailsSchema, activeGrant, expireDueAccess, recordConsentEvent, logRecordsViewed, parseCats } from '../services/consent.ts';
+import { issueHospitalCode } from '../services/healthId.ts';
+import { queueRegistrationEmail } from '../services/emailOnboarding.ts';
 
 const router = Router();
 const insurerOnly = [requireAuth, requireRole('insurer')] as const;
@@ -40,14 +42,30 @@ router.post('/register', rateLimit(10, 60_000), async (req, res) => {
   const userId = `usr-${crypto.randomUUID()}`;
   const passwordHash = await hashPassword(d.password);
   db.exec('BEGIN');
+  let orgCode = '';
   try {
-    db.prepare("INSERT INTO hospitals (id, name, city, status, created_at, org_type) VALUES (?, ?, ?, 'active', ?, 'insurer')").run(orgId, d.insurer_name.trim(), d.city.trim(), now);
+    db.prepare("INSERT INTO hospitals (id, name, city, status, created_at, org_type, verification_status) VALUES (?, ?, ?, 'active', ?, 'insurer', 'pending')").run(orgId, d.insurer_name.trim(), d.city.trim(), now);
     db.prepare(`INSERT INTO users (id, email, phone, password_hash, full_name, role, preferred_language, mfa_enabled, is_verified, status, created_at, hospital_id)
       VALUES (?, ?, NULL, ?, ?, 'insurer', 'en', 0, 1, 'active', ?, ?)`).run(userId, email, passwordHash, d.staff_name.trim(), now, orgId);
+    orgCode = issueHospitalCode(orgId);
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
   auditEvent({ actor: userId, action: 'INSURER_REGISTERED', subject: orgId, detail: d.insurer_name, ip: req.ip });
-  res.status(201).json({ ok: true });
+  queueRegistrationEmail({
+    accountType: 'insurer',
+    userId,
+    email,
+    name: d.insurer_name.trim(),
+    hospitalId: orgId,
+    hospitalName: d.insurer_name.trim(),
+    hospitalCode: orgCode,
+    city: d.city.trim(),
+    orgType: 'insurer',
+    staffName: d.staff_name.trim(),
+    verificationStatus: 'pending',
+    registeredAt: now,
+  });
+  res.status(201).json({ ok: true, organization_code: orgCode, verification_status: 'pending' });
 });
 
 function find(healthId: string) {
